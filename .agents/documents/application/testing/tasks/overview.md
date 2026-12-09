@@ -40,7 +40,7 @@ End-to-end tests set `vi.setConfig({ testTimeout: 90_000 })` where full-toolchai
 - **Gated**: `coverage.enabled=false` until REFACTOR-TST-013; evaluate with `npm run test -- --coverage` (exits 1 below floor by design; artifacts still emitted to `coverage/coverage-final.json` + html and text reports). Agent env sets `skipFull:true` so 100 percent covered files are omitted from console — use `coverage/` html for full list.
 - **Priority**: FSM guard table first (all 6 states multiplied by valid and invalid edges), then claim fencing (unique `task_id`), then `status=all` listing plus pagination, then `task-delete` soft-delete to `canceled`.
 - **Running**: `npx vitest run src/mcp/tests/tasks.e2e.test.ts` · `npx vitest run src/mcp/tests/tasks-transition.test.ts` · `npm run test:integration` (`--project integration`) · `npm run test -- --coverage`.
-- **Commit contract**: `type(scope): [TASK-xxx] message` with task title and summary — verified in end-to-end (see `AGENTS.md` Commits).
+- **Commit contract**: `emoji type(scope): description` header (emoji mapped from type), body carrying task title and summary, task code in the footer — verified in end-to-end (see `AGENTS.md` Commits).
 - **Inventory**: Server suites live in `src/mcp/tests/` mirroring `src/mcp/tools/`; 157 files total (unit 141 / integration 13 / end-to-end 2 / perf 1). See [.agents/documents/testing.md](../../../testing.md) §6–7 for partition.
 
 ## Transition Table

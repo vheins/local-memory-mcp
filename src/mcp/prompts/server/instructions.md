@@ -104,7 +104,7 @@ A `memory-write` update accepts the same fields as create but all are optional (
 
 - Register via `task-write` before execution
 - NEVER skip in_progress
-- Commit: `type(scope): [task-code] message` + `- [Title]` + `[Summary]`
+- Commit: `emoji type(scope): description` header (emoji mapped from type, e.g. 📝 docs) + body carrying task title and summary + footer `Task: MCP-001` for traceability
 - Complete auto-releases claims + expires linked handoffs
 
 **Standards**: `standard-read` → `standard-write`; cleanup via `standard-delete`

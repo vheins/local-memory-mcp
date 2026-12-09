@@ -53,7 +53,7 @@
 - **Harness**: `createTestStore()` WAL plus `forks` pool. Temp file system via `fs.mkdtemp(os.tmpdir())` cleaned in `afterAll`; never write into `src/` or repository tree.
 - **FSM**: States `backlog`, `pending`, `in_progress`, `completed`, `canceled`, `blocked`. Never skip `in_progress` — `claim-manage` is the gate from `pending` or `backlog`. See Transition Table in [overview.md](overview.md).
 - **Detail modes**: `task-read` auto-infers SEARCH (`query`) versus DETAIL (`id` or `code` or bulk) versus LIST (none). TSK-L-05 exercises DETAIL; TSK-L-04 exercises LIST with `status` filter.
-- **Commit contract**: `type(scope): [TASK-xxx] message` verified in end-to-end tests, not unit (see `AGENTS.md` Commits).
+- **Commit contract**: `emoji type(scope): description` header with body title/summary and task code in the footer, verified in end-to-end tests, not unit (see `AGENTS.md` Commits).
 - **Isolation**: Fresh store per file; `owner` and `repo` derived from `git remote -v` (`vheins/local-memory-mcp`).
 - **Links**: All relative Links in this file resolve to files that exist in the repository tree; verify with `ls` before adding cross-references.
 

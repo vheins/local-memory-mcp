@@ -176,7 +176,7 @@ Indexes: `idx_tasks_scope_status` on `(scope_owner, scope_repo, status)`; `idx_t
 | `claim-manage`       | CLAIM/RELEASE/LIST | `task_id`/`task_code` + `agent` / `release:true` / `query`                                       | Claim object or listing                                 |
 | `handoff-read/write` | HO/CLAIM           | `id`, `query`, `status`, `from_agent`/`to_agent`                                                 | Handoff/claim objects                                   |
 
-Commit convention on completion: `type(scope): [TASK-042] message` + `- [Title]` + `[Summary]`.
+Commit convention on completion: `emoji type(scope): description` header (emoji mapped from type), body carrying task title and summary, footer with the task code for traceability.
 
 ## 7. Dependencies
 

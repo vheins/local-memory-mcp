@@ -26,7 +26,7 @@ Task coordination with FSM, claims, and handoffs.
 | `phase` | Workflow phase (`S2`, `Execute`) |
 | `priority` | `1`–`5` |
 
-Commit: `type(scope): [TASK-xxx] message` + `- [Title]` + `[Summary]`.
+Commit: `emoji type(scope): description` header (emoji mapped from the commit type), body carrying the task title and summary, footer with the task code for traceability.
 
 ## 2. Authentication
 
