@@ -1,6 +1,6 @@
 # Git Repository Rules
 
-- Every commit message follows **Conventional Commits** — `type(scope): description` — and references the active MCP task as `[TASK-xxx]` in the subject or body (see [CONTRIBUTING.md](CONTRIBUTING.md) → Commit Conventions).
+- Every commit message follows **Conventional Commits** — `emoji type(scope): description`, emoji required and mapped from the type — with the task title and summary in the body and the active MCP task code in a `Task: TASK-xxx` footer trailer; never write literal `[`, `]`, `<`, `>` in the subject or body, and use a closing keyword (`closes` / `fix`) only on the terminal commit that completes the issue (see [CONTRIBUTING.md](CONTRIBUTING.md) → Commit Conventions).
 - This ensures full traceability between code changes and the project task system.
 - Propose a draft commit message that is clear, concise, and focused on "why" rather than just "what", followed by the task metadata.
 

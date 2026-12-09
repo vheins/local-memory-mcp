@@ -44,10 +44,10 @@ npx vitest run src/mcp/tests/memory.write.test.ts   # scoped to one file
 
 This repository follows [Conventional Commits](https://www.conventionalcommits.org/) with a task-code footer for traceability:
 
-- Format: `type(scope): description` — e.g. `feat(dashboard): add arena minimap`, `fix(deps): pin js-yaml (CVE)`.
-- Reference the active MCP task in the commit body or subject as `[TASK-xxx]` — e.g. `feat(dashboard): [TASK-281] arena UI component tests`.
-- Types: `feat` / `fix` (behavior), `docs` (documentation), `test` (tests), `refactor` (no behavior change), `chore` (maintenance).
-- If the change fixes a GitHub issue, append `keyword #N` as the footer (e.g. `fix #1423`).
+- Format: `emoji type(scope): description` — the emoji is required and mapped from the type — e.g. `✨ feat(dashboard): add arena minimap`, `🐛 fix(deps): pin js-yaml (CVE)`.
+- Put the active MCP task's title and summary in the body and its code in a footer trailer as `Task: TASK-xxx` (e.g. `Task: TASK-281`); never write literal `[`, `]`, `<`, `>` into the subject or body.
+- Types: `✨ feat` / `🐛 fix` (behavior), `📝 docs` (documentation), `✅ test` (tests), `♻️ refactor` (no behavior change), `🔧 chore` (maintenance).
+- Closing keywords (`closes` / `fix`) go in the footer only on the terminal commit that completes the issue (e.g. `closes #1423`); otherwise reference it with `Refs: #N`.
 
 ## Quality Standards (Strict Rules)
 

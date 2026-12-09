@@ -402,9 +402,11 @@ worker starts inline at startup).
 
 ## Commits, branches, PRs
 
-- Conventional Commits `type(scope): description`, with the active task as
-  `[TASK-xxx]` in subject/body (see `GEMINI.md`, `CONTRIBUTING.md`). `keyword #N`
-  footer when closing a GitHub issue.
+- Conventional Commits `emoji type(scope): description` (emoji required, mapped
+  from the type), with the task title and summary in the body and the active task
+  code in a `Task: TASK-xxx` footer trailer (see `GEMINI.md`, `CONTRIBUTING.md`).
+  No literal `[`, `]`, `<`, `>` in subject/body; a closing keyword (`closes` /
+  `fix`) belongs only on the terminal commit for the issue, else use `Refs: #N`.
 - Branch `feat/feature-name` or `fix/bug-description`; PR → `main`.
 - Strict quality rules: **Local-First** (no cloud/external APIs without discussion),
   **SQLite by default** for persistence; optional multi-DB is a scoped future option — see ADR-009;
