@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.53.2] — 2026-12-10
+
+### Changed
+
+- **Compacted analyst prompts and deduplicated the C3 commit contract (`727febbb`):** the analyst prompt set (`business`, `data`, `qa`, `security`, `system`, `scrum-master`, `sentinel-issue-resolver`, `task-memory-executor`) is tightened and the C3 commit-format text is stated once instead of repeated per prompt. Wording only; the rules and tool contract are unchanged.
+- **Compacted server instructions without rule loss (`4c29c544`):** `src/mcp/prompts/server/instructions.md` is reflowed and shortened; the same text is stated in fewer lines with no tool contract removed.
+- **Normalized table padding in `.agents/documents/application` (`8a6e6d30`):** column padding in the Markdown tables is aligned; cell content is unchanged.
+- **Aligned root commit guidance with the C3 contract (`305dde81`)**, and **stated the conventional commit format in the server instructions (`dab83b09`)**, so contributors and agents read one commit format instead of two competing summaries.
+
+No functional code change: runtime code, tools, schema, and dependencies are untouched; this is a documentation and prompt-text release only.
+
 ## [0.53.1] — 2026-11-24
 
 ### Fixed
