@@ -16,12 +16,12 @@ Primary risks: illegal transitions accepted without guard error, claim race prod
 
 ## Pyramid
 
-| Layer       | Marker                  | Focus                                                                                                    | Example                                  | Share |
+| Layer | Marker | Focus | Example | Share |
 | :---------- | :---------------------- | :------------------------------------------------------------------------------------------------------- | :--------------------------------------- | :---- |
-| Unit        | `*.test.ts`             | FSM guards, transition validation, `sql-builder` predicate, claim-manager pure logic                     | `src/mcp/tests/tasks-transition.test.ts` | 65%   |
-| Integration | `*.integration.test.ts` | Tool route → store: `task-write` → `claim-manage` → `task-read` via `createTestStore()`                  | Create, claim, and complete round-trip   | 25%   |
-| E2E         | `*.e2e.test.ts`         | Full agent workflow: create → claim → work → comment → complete (auto-releases claims, expires handoffs) | `src/mcp/tests/tasks.e2e.test.ts`        | 8%    |
-| Perf        | `*.perf.test.ts`        | Bulk list pagination under load, dependency fan-out                                                      | `task-read` `limit` and `offset` stress  | 2%    |
+| Unit | `*.test.ts` | FSM guards, transition validation, `sql-builder` predicate, claim-manager pure logic | `src/mcp/tests/tasks-transition.test.ts` | 65% |
+| Integration | `*.integration.test.ts` | Tool route → store: `task-write` → `claim-manage` → `task-read` via `createTestStore()` | Create, claim, and complete round-trip | 25% |
+| E2E | `*.e2e.test.ts` | Full agent workflow: create → claim → work → comment → complete (auto-releases claims, expires handoffs) | `src/mcp/tests/tasks.e2e.test.ts` | 8% |
+| Perf | `*.perf.test.ts` | Bulk list pagination under load, dependency fan-out | `task-read` `limit` and `offset` stress | 2% |
 
 End-to-end tests set `vi.setConfig({ testTimeout: 90_000 })` where full-toolchain flows are involved (see [.agents/documents/testing.md](../../../testing.md) §1.1). Every function and route has at least one positive and one negative case (review-blocking per `development-quality.md`). Perf asserts bounded timing, not exact milliseconds.
 
@@ -40,19 +40,19 @@ End-to-end tests set `vi.setConfig({ testTimeout: 90_000 })` where full-toolchai
 - **Gated**: `coverage.enabled=false` until REFACTOR-TST-013; evaluate with `npm run test -- --coverage` (exits 1 below floor by design; artifacts still emitted to `coverage/coverage-final.json` + html and text reports). Agent env sets `skipFull:true` so 100 percent covered files are omitted from console — use `coverage/` html for full list.
 - **Priority**: FSM guard table first (all 6 states multiplied by valid and invalid edges), then claim fencing (unique `task_id`), then `status=all` listing plus pagination, then `task-delete` soft-delete to `canceled`.
 - **Running**: `npx vitest run src/mcp/tests/tasks.e2e.test.ts` · `npx vitest run src/mcp/tests/tasks-transition.test.ts` · `npm run test:integration` (`--project integration`) · `npm run test -- --coverage`.
-- **Commit contract**: `emoji type(scope): description` header (emoji mapped from type), body carrying task title and summary, task code in the footer — verified in end-to-end (see `AGENTS.md` Commits).
+- **Commit contract**: C3 conventional format (`emoji type(scope): description`, body title/summary, task code in footer); verified end-to-end — canonical in `CONTRIBUTING.md` §Commit Message.
 - **Inventory**: Server suites live in `src/mcp/tests/` mirroring `src/mcp/tools/`; 157 files total (unit 141 / integration 13 / end-to-end 2 / perf 1). See [.agents/documents/testing.md](../../../testing.md) §6–7 for partition.
 
 ## Transition Table
 
-| From          | To `pending` |  To `in_progress`  |          To `completed`          | To `canceled` | To `blocked` |
+| From | To `pending` | To `in_progress` | To `completed` | To `canceled` | To `blocked` |
 | :------------ | :----------: | :----------------: | :------------------------------: | :-----------: | :----------: |
-| `backlog`     |     Yes      |     Via claim      |                No                |      Yes      |     Yes      |
-| `pending`     |      —       | Via `claim-manage` | No (must be `in_progress` first) |      Yes      |     Yes      |
-| `in_progress` |      No      |         —          |               Yes                |      Yes      |     Yes      |
-| `blocked`     |     Yes      |        Yes         |                No                |      Yes      |      —       |
-| `completed`   |      No      |         No         |                —                 |      No       |      No      |
-| `canceled`    |      No      |         No         |                No                |       —       |      No      |
+| `backlog` | Yes | Via claim | No | Yes | Yes |
+| `pending` | — | Via `claim-manage` | No (must be `in_progress` first) | Yes | Yes |
+| `in_progress` | No | — | Yes | Yes | Yes |
+| `blocked` | Yes | Yes | No | Yes | — |
+| `completed` | No | No | — | No | No |
+| `canceled` | No | No | No | — | No |
 
 Every Yes and No in this table should have a corresponding test row (positive vs negative). See matrix TSK-L-07 for the illegal `pending` → `completed` negative case.
 

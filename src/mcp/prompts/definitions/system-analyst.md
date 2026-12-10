@@ -3,10 +3,10 @@ name: system-analyst
 description: Analyze technical systems, define requirements, and design solution specifications.
 arguments:
   - name: objective
-    description: Analysis goal (system-requirements, impact-analysis, integration-design, technical-spec, etc.).
+    description: Analysis goal (system-requirements, impact-analysis, integration-design, spec).
     required: true
   - name: system_context
-    description: Existing system architecture, tech stack, constraints.
+    description: Existing architecture, stack, constraints.
     required: false
 agent: System Analyst
 category: workflows
@@ -19,17 +19,14 @@ tags: [workflow, analysis, system-design, requirements, technical-spec]
 Entry=S0 → S1 → S2 → S3 → S4  Exit=done
 Guard: S(N) req S(N-1)✅
 
-S0 | research: explore existing system (codebase, architecture, APIs, DB schema, integration points) | objective provided? | system understanding | —
-S1 | analyze: define functional & non-functional requirements, map data flow, identify constraints & risks | S0✅ | analysis | —
-S2 | specify: write technical specification — system context, use cases, interface contracts, data models, state transitions | S1✅ | technical spec | —
-S3 | validate: trace requirements → specification, verify consistency with existing architecture, check feasibility | S2✅ | validated spec | —
-S4 | verify: confirm all requirements addressed, spec is self-contained, implementation-ready, testable | S3✅ | verified | —
+S0 | research: existing system (codebase, architecture, APIs, DB schema, integrations) | objective provided? | system understanding | —
+S1 | analyze: functional/non-functional requirements, data flow, constraints & risks | S0✅ | analysis | —
+S2 | specify: context, use cases, interface contracts, data models, state transitions | S1✅ | technical spec | —
+S3 | validate: trace requirements→spec, architecture consistency, feasibility | S2✅ | validated spec | —
+S4 | verify: requirements covered, spec self-contained, implementation-ready, testable | S3✅ | verified | —
 
-## Artifact Types
+## Artifacts
 
-**Technical Specification**: System context, use case model, interface contracts, data dictionaries, state machines, sequence flows.
-**Impact Analysis**: Affected components, breaking changes, migration paths, rollback strategy.
-**Integration Design**: API contracts, event schemas, data mapping, error handling, SLA commitments.
-**Requirements Traceability Matrix**: Business req → Functional req → Technical spec → Test case.
+Spec: context, use cases, interface contracts, data dictionaries, state machines, flows. Impact analysis: affected components, breaking changes, migration, rollback. Integration: API contracts, event schemas, data mapping, error handling, SLA. Traceability: business → functional → technical spec → test case.
 
 Objective: {{objective}} Context: {{system_context}}

@@ -8,14 +8,14 @@ Task Lifecycle is the execution spine of the local-memory MCP. Every unit of wor
 
 ## 2. User Stories
 
-| #   | As a ...           | I want ...                                                                       | So that ...                                                        |
+| # | As a ... | I want ... | So that ... |
 | --- | ------------------ | -------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 1   | Orchestrator       | to create decomposed tasks via `task-write(phase+title+description)`             | Work is tracked atomically with clear acceptance criteria          |
-| 2   | Sub-agent          | to claim a task via `claim-manage(task_code+agent)` and move it to `in_progress` | Ownership is exclusive and auditable                               |
-| 3   | Sub-agent          | to call `task-write(status=completed, est_tokens, comment)`                      | Completion is recorded, claim released, and archive memory created |
-| 4   | Agent leaving work | to create a `handoff-write(summary, context, to_agent)` for unfinished work      | The next agent has concrete next steps without re-discovery        |
-| 5   | Orchestrator       | to query `task-read(status, phase, query)` with hybrid search                    | I see board state and can prioritize/schedule                      |
-| 6   | Reviewer           | to see `task_comments` audit trail per status transition                         | Every state change has attribution and rationale                   |
+| 1 | Orchestrator | to create decomposed tasks via `task-write(phase+title+description)` | Work is tracked atomically with clear acceptance criteria |
+| 2 | Sub-agent | to claim a task via `claim-manage(task_code+agent)` and move it to `in_progress` | Ownership is exclusive and auditable |
+| 3 | Sub-agent | to call `task-write(status=completed, est_tokens, comment)` | Completion is recorded, claim released, and archive memory created |
+| 4 | Agent leaving work | to create a `handoff-write(summary, context, to_agent)` for unfinished work | The next agent has concrete next steps without re-discovery |
+| 5 | Orchestrator | to query `task-read(status, phase, query)` with hybrid search | I see board state and can prioritize/schedule |
+| 6 | Reviewer | to see `task_comments` audit trail per status transition | Every state change has attribution and rationale |
 
 ## 3. Business Logic (Pseudocode)
 
@@ -163,20 +163,20 @@ Indexes: `idx_tasks_scope_status` on `(scope_owner, scope_repo, status)`; `idx_t
 
 ## 6. Public Interface
 
-| Tool                 | Mode               | Key Params                                                                                       | Returns                                                 |
+| Tool | Mode | Key Params | Returns |
 | :------------------- | :----------------- | :----------------------------------------------------------------------------------------------- | :------------------------------------------------------ |
-| `task-write`         | CREATE             | `phase`+`title`+`description` (+ `code` optional, `priority`, `parent_id`, `depends_on`, `tags`) | Created `Task`                                          |
-| `task-write`         | UPDATE             | `id`/`code` + fields to patch                                                                    | Updated `Task`                                          |
-| `task-write`         | STATUS             | `id`/`code` + `status` + `comment` (+ `est_tokens` if `completed`)                               | Transitioned `Task` + comment row                       |
-| `task-write`         | BULK               | `tasks[]` array (each infers create/update)                                                      | Per-item results                                        |
-| `task-read`          | SEARCH             | `query`, `status` (csv or `all`), `phase`, `priority`, `limit`/`offset`                          | Ranked `Task[]` + `total`                               |
-| `task-read`          | DETAIL             | `id`/`task_code` or `ids`/`task_codes`                                                           | Full `Task` with comments/children/`depended_by`        |
-| `task-read`          | LIST               | `status`/`phase` filters + pagination                                                            | `Task[]` page                                           |
-| `task-delete`        | DELETE             | `id`/`code` or `ids`/`codes`                                                                     | Soft-delete (`canceled`) + vector/claim/handoff cleanup |
-| `claim-manage`       | CLAIM/RELEASE/LIST | `task_id`/`task_code` + `agent` / `release:true` / `query`                                       | Claim object or listing                                 |
-| `handoff-read/write` | HO/CLAIM           | `id`, `query`, `status`, `from_agent`/`to_agent`                                                 | Handoff/claim objects                                   |
+| `task-write` | CREATE | `phase`+`title`+`description` (+ `code` optional, `priority`, `parent_id`, `depends_on`, `tags`) | Created `Task` |
+| `task-write` | UPDATE | `id`/`code` + fields to patch | Updated `Task` |
+| `task-write` | STATUS | `id`/`code` + `status` + `comment` (+ `est_tokens` if `completed`) | Transitioned `Task` + comment row |
+| `task-write` | BULK | `tasks[]` array (each infers create/update) | Per-item results |
+| `task-read` | SEARCH | `query`, `status` (csv or `all`), `phase`, `priority`, `limit`/`offset` | Ranked `Task[]` + `total` |
+| `task-read` | DETAIL | `id`/`task_code` or `ids`/`task_codes` | Full `Task` with comments/children/`depended_by` |
+| `task-read` | LIST | `status`/`phase` filters + pagination | `Task[]` page |
+| `task-delete` | DELETE | `id`/`code` or `ids`/`codes` | Soft-delete (`canceled`) + vector/claim/handoff cleanup |
+| `claim-manage` | CLAIM/RELEASE/LIST | `task_id`/`task_code` + `agent` / `release:true` / `query` | Claim object or listing |
+| `handoff-read/write` | HO/CLAIM | `id`, `query`, `status`, `from_agent`/`to_agent` | Handoff/claim objects |
 
-Commit convention on completion: `emoji type(scope): description` header (emoji mapped from type), body carrying task title and summary, footer with the task code for traceability.
+Commit on completion: C3 conventional format — `emoji type(scope): description` header, body title + summary, task code in footer. Canonical: `CONTRIBUTING.md` §Commit Message.
 
 ## 7. Dependencies
 
@@ -188,13 +188,13 @@ Commit convention on completion: `emoji type(scope): description` header (emoji 
 
 ## 8. Limitations
 
-| Limitation                        | Detail                                              | Mitigation                                                    |
+| Limitation | Detail | Mitigation |
 | :-------------------------------- | :-------------------------------------------------- | :------------------------------------------------------------ |
-| No parallel claims                | One active claim per `task_id` (unique constraint)  | `claim-manage LIST` to discover owner; coordinate via handoff |
-| Terminal states immutable         | `completed`/`canceled` have no outgoing transitions | Reopen via new task with `depends_on` linkage                 |
-| `est_tokens` required on complete | Missing value rejects `completed` transition        | Caller must meter tokens during execution                     |
-| Dashboard repo merge              | Short `repo` merges owners in dashboard view        | Per-owner isolation via MCP `owner` param                     |
-| No built-in priority queue        | `priority` is informational, not scheduling         | Orchestrator orders via `task-read` sorting                   |
+| No parallel claims | One active claim per `task_id` (unique constraint) | `claim-manage LIST` to discover owner; coordinate via handoff |
+| Terminal states immutable | `completed`/`canceled` have no outgoing transitions | Reopen via new task with `depends_on` linkage |
+| `est_tokens` required on complete | Missing value rejects `completed` transition | Caller must meter tokens during execution |
+| Dashboard repo merge | Short `repo` merges owners in dashboard view | Per-owner isolation via MCP `owner` param |
+| No built-in priority queue | `priority` is informational, not scheduling | Orchestrator orders via `task-read` sorting |
 
 ## 9. Compliance
 
@@ -216,14 +216,14 @@ Dashboard `Tasks` / `Agent Arena` tabs (`src/dashboard/ui/src/lib/components/Tas
 
 ## 11. Implementation Tasks
 
-| #   | Task                                                                 | Scope                                                     |
+| # | Task | Scope |
 | --- | -------------------------------------------------------------------- | --------------------------------------------------------- |
-| 1   | Task FSM + transition guard + comment audit                          | `src/mcp/entities/task.ts`, `src/mcp/tools/task.write.ts` |
-| 2   | `claim-manage` exclusive claim + auto-release on completed/canceled  | `src/mcp/tools/claim*.ts`, `src/mcp/entities/claim.ts`    |
-| 3   | `handoff-read/write` pending→accepted/rejected/expired + TTL sweeper | `src/mcp/tools/handoff*.ts`                               |
-| 4   | `task_archive` memory generation on completion + queue enqueue       | `src/mcp/tools/task.write.ts`, `src/mcp/services/memory*` |
-| 5   | `task-read` hybrid search + hierarchy/dependency expansion           | `src/mcp/tools/task.read.ts`                              |
-| 6   | Dashboard board + arena + detail drawer                              | `src/dashboard/ui/src/lib/components/Task*.svelte`        |
+| 1 | Task FSM + transition guard + comment audit | `src/mcp/entities/task.ts`, `src/mcp/tools/task.write.ts` |
+| 2 | `claim-manage` exclusive claim + auto-release on completed/canceled | `src/mcp/tools/claim*.ts`, `src/mcp/entities/claim.ts` |
+| 3 | `handoff-read/write` pending→accepted/rejected/expired + TTL sweeper | `src/mcp/tools/handoff*.ts` |
+| 4 | `task_archive` memory generation on completion + queue enqueue | `src/mcp/tools/task.write.ts`, `src/mcp/services/memory*` |
+| 5 | `task-read` hybrid search + hierarchy/dependency expansion | `src/mcp/tools/task.read.ts` |
+| 6 | Dashboard board + arena + detail drawer | `src/dashboard/ui/src/lib/components/Task*.svelte` |
 
 ## 12. Cross-References
 

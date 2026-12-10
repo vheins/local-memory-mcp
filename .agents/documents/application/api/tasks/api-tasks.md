@@ -26,7 +26,7 @@ Task coordination with FSM, claims, and handoffs.
 | `phase` | Workflow phase (`S2`, `Execute`) |
 | `priority` | `1`–`5` |
 
-Commit: `emoji type(scope): description` header (emoji mapped from the commit type), body carrying the task title and summary, footer with the task code for traceability.
+Commit: C3 conventional format — `emoji type(scope): description` header, body title + summary, task code in footer. Canonical: `CONTRIBUTING.md` §Commit Message.
 
 ## 2. Authentication
 
