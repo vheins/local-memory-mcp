@@ -44,20 +44,20 @@ If unsure, run `git remote -v` in the project directory — the remote URL (e.g.
    { "repo": "vheins/local-memory-mcp" }
    ```
 
-**Session-wide defaults (can be omitted):** `owner`, `repo`, `agent`, and `model` are auto-populated from the session context and environment when not explicitly provided:
+**Session-wide defaults (can be omitted):** `owner`, `repo`, `agent`, and `model` are auto-populated from session context and environment when not explicitly provided:
 
-| Field   | Fallback chain                                                                                     |
-| :------ | :------------------------------------------------------------------------------------------------- |
-| `owner` | tool arg → `owner` segment of `owner/repo` → session context (git remote / MCP roots) → CWD remote |
-| `repo`  | tool arg → session context (MCP root basename) → CWD basename                                      |
-| `agent` | tool arg → session context (last-seen agent, client name, `MCP_CLIENT_NAME` env)                   |
-| `model` | tool arg → session context (last-seen model, `MCP_MODEL` env)                                      |
+|Field|Fallback chain|
+|:--|:--|
+|`owner`|tool arg → `owner` segment of `owner/repo` → session context (git remote / MCP roots) → CWD remote|
+|`repo`|tool arg → session context (MCP root basename) → CWD basename|
+|`agent`|tool arg → session context (last-seen agent, client name, `MCP_CLIENT_NAME` env)|
+|`model`|tool arg → session context (last-seen model, `MCP_MODEL` env)|
 
 Setting these explicitly in the tool call always takes priority over session defaults.
 
-Path-basename values are NEVER used as `owner`: a structural path segment such as `home` (from `/home/<user>`) or a dotfile directory (`.config`) is rejected rather than fabricated as an owner, so a scope-less call can never silently mis-file data under a wrong-scope owner. When the scope is genuinely undeterminable for an HTTP/daemon write, the call fails loud instead.
+Path-basename values are NEVER used as `owner`: a structural path segment such as `home` (from `/home/<user>`) or a dotfile directory (`.config`) is rejected rather than fabricated as an owner, so a scope-less call cannot silently mis-file data under a wrong-scope owner. When the scope is genuinely undeterminable for an HTTP/daemon write, the call fails loud.
 
-Violation: tasks created with a wrong owner will be invisible to other agents querying with the correct owner.
+Violation: tasks created with a wrong owner are invisible to other agents querying with the correct owner.
 
 ## Core Workflows
 
@@ -76,13 +76,13 @@ Violation: tasks created with a wrong owner will be invisible to other agents qu
 
 Every create `memory-write` call MUST include these fields:
 
-| Field        | Type                                                                | Description                                   |
-| :----------- | :------------------------------------------------------------------ | :-------------------------------------------- |
-| `type`       | enum: `code_fact`, `decision`, `mistake`, `pattern`, `task_archive` | Memory category                               |
-| `title`      | string (3-255 chars)                                                | Concise title, no metadata                    |
-| `content`    | string (min 10 chars)                                               | Body of the memory                            |
-| `importance` | number (1-5)                                                        | 1=low, 5=critical                             |
-| `scope`      | object `{ owner, repo }`                                            | `owner`=GitHub org/username, `repo`=repo name |
+|Field|Type|Description|
+|:--|:--|:--|
+|`type`|enum: `code_fact`, `decision`, `mistake`, `pattern`, `task_archive`|Memory category|
+|`title`|string (3-255 chars)|Concise title, no metadata|
+|`content`|string (min 10 chars)|Body of the memory|
+|`importance`|number (1-5)|1=low, 5=critical|
+|`scope`|object `{ owner, repo }`|`owner`=GitHub org/username, `repo`=repo name|
 
 `agent` and `model` are optional — auto-populated from session context when omitted:
 
@@ -121,11 +121,11 @@ A `memory-write` update accepts the same fields as create but all are optional (
 
 - `codebase-index(repo)` = status (freshness + count); `codebase-index(repoPath + repo)` = index (tree-sitter scan).
 - Always check status first. If stale, trigger index before querying.
-- **`repoPath` MUST be the repo ROOT** — the exact same absolute path passed to `codebase-index`, never a subdirectory (e.g. `modules/PurchaseDistributor/Lang`). Indexed `file_path`s are relative to the root, so a subdirectory path makes every file miss (`REPO_PATH_NOT_ROOT` / `REPO_FILES_MISSING`).
-- `codebase-read`: `query` → search, `name` → symbol trace, `filePath` → file symbols, `content` → grep indexed file contents, `action:"duplicates"` → duplicate-body report, none → architecture. `depth` only applies inside architecture mode.
-  - DUPLICATES: `repo` + `repoPath` required (same root as the index). Defaults `min_similarity:0.9`, `min_lines:5`, `limit:20`; `kind` defaults to `function,method` (pass `class`/`interface`/… to widen). Exact-normalized groups (identical body after comments/whitespace/identifier/literal normalization) are reported first with similarity 1; near groups follow with a Jaccard score and a `merge_hint` naming the parameter difference — the DRY case "same body, params a vs a, b → merge into one function with optional params". Results are cached against each symbol's `source_fingerprint`, so a re-index invalidates them; no schema change.
+- **`repoPath` MUST be the repo ROOT** — the exact absolute path passed to `codebase-index`, never a subdirectory (e.g. `modules/PurchaseDistributor/Lang`). Indexed `file_path`s are relative to the root, so a subdirectory path misses every file (`REPO_PATH_NOT_ROOT` / `REPO_FILES_MISSING`).
+- `codebase-read`: `query` → search, `name` → symbol trace, `filePath` → file symbols, `content` → grep indexed contents, `action:"duplicates"` → duplicate-body report, none → architecture. `depth` applies only in architecture mode.
+  - DUPLICATES: `repo` + `repoPath` required (same root as the index). Defaults `min_similarity:0.9`, `min_lines:5`, `limit:20`; `kind` defaults to `function,method` (pass `class`/`interface`/… to widen). Exact-normalized groups (identical body after comment/whitespace/identifier/literal normalization) are reported first at similarity 1; near groups follow with a Jaccard score and a `merge_hint` naming the parameter difference — the DRY case "same body, params a vs a, b → merge into one function with optional params". Results cache against each symbol's `source_fingerprint`, so a re-index invalidates them; no schema change.
 - **STRICT PRIORITY**: ALL agents (orchestrator + sub-agents) MUST start every codebase context search with `codebase-index`/`codebase-read` — symbols, files, architecture, trace, and content grep.
-- **FORBIDDEN as first resort**: `rg` / `grep` / `glob` / `seed` / `cat` / `bash cat` / `find` / `ls` / brute-force filesystem search — NEVER use before `codebase-read`. Allowed ONLY as fallback after index returns empty/stale or cannot answer, and ONLY via `explore` sub-agent (which itself tries index first before `glob`/`grep`/`cat`). Direct `rg`/`grep`/`cat` without prior `codebase-read` is a violation. `cat` is for reading a **known** file only — never for blind exploration.
+- **FORBIDDEN as first resort**: `rg` / `grep` / `glob` / `seed` / `cat` / `bash cat` / `find` / `ls` / brute-force filesystem search — NEVER before `codebase-read`. Allowed ONLY as fallback after the index returns empty/stale or cannot answer, and ONLY via the `explore` sub-agent (which tries index first before `glob`/`grep`/`cat`). Direct `rg`/`grep`/`cat` without prior `codebase-read` is a violation. `cat` reads only a **known** file, never blind exploration.
 
 **Prompts (skill-like reads)**: `prompt-read` — read-only alias for the protocol-level `prompts/*` surface (`prompts/list` + `prompts/get`); it mirrors the same catalog and content, so tool-only clients (e.g. OpenCode) can discover and invoke prompts as tools.
 
@@ -157,32 +157,32 @@ A `memory-write` update accepts the same fields as create but all are optional (
 
 ## Who / When
 
-| Operation                        | When                                                                                                                           | Who                                                          |
-| :------------------------------- | :----------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------- |
-| `memory-read(query)`             | Start of task, during work — find past decisions, patterns, code facts                                                         | All agents (orchestrator + sub-agents)                       |
-| `memory-write`                   | After completing work — persist decisions, patterns, code facts                                                                | All agents (orchestrator + sub-agents)                       |
-| `memory-read(id/code)`           | When task prompt includes a memory code — retrieve full context                                                                | Sub-agents only                                              |
-| `memory-write` (acknowledge)     | After consuming a memory — mark it as used/reviewed                                                                            | Sub-agents only                                              |
-| `memory-read` (recap)            | At macro-workflow start — summary of recent memory activity                                                                    | Orchestrator                                                 |
-| `memory-write` (`type=decision`) | Log a structured architectural decision (importance=4)                                                                         | All agents                                                   |
-| `task-read`                      | Sync — list/search/detail of pending, backlog, in_progress                                                                     | Orchestrator + sub-agents                                    |
-| `claim-manage`                   | Claim task start (`task_code` + `agent`) → `in_progress`                                                                       | Agent executing the task                                     |
-| `task-write(status=completed)`   | Mark task done — auto-releases claim, expires linked handoffs                                                                  | Agent executing the task                                     |
-| `handoff-read`                   | Check incoming handoffs at workflow start; search/list pending                                                                 | Orchestrator                                                 |
-| `handoff-write`                  | Create handoff ONLY for unfinished work (concrete next owner + steps)                                                          | Agent leaving work behind                                    |
-| `standard-read(query)`           | Hydrate — load applicable coding standards before implementation                                                               | All agents                                                   |
-| `standard-write`                 | After discovering a durable reusable pattern/convention worth persisting (check `standard-read` first)                         | Any agent that produced code/docs and found a normative rule |
-| `standard-delete`                | Delete coding standards (single/bulk, UUID or code)                                                                            | All agents                                                   |
-| `memory-delete`                  | Soft-delete memories (single/bulk, UUID or code)                                                                               | All agents                                                   |
-| `task-delete`                    | Soft-delete tasks → canceled, release claims, expire handoffs                                                                  | All agents                                                   |
-| `repo-summarize`                 | Archive session signals as task_archive summary                                                                                | All agents                                                   |
-| `synthesize`                     | Composite synthesis via sampling (requires client sampling)                                                                    | All agents                                                   |
-| `agent-context`                  | Compile token-budgeted cross-source context for an objective                                                                   | All agents                                                   |
-| `observation-write`              | Create/update/bulk/refresh exploration observations with fingerprints                                                          | All agents                                                   |
-| `observation-read`               | Read observations by scope, subject, task, file, symbol, confidence                                                            | All agents                                                   |
-| `codebase-index`                 | Check index freshness/status before querying; refresh a stale index; `warmup:true` initializes the engine                      | All agents                                                   |
-| `codebase-read`                  | Primary codebase exploration (symbol/NL search, trace, file symbols, architecture, content grep, duplicate-body analysis)      | All agents                                                   |
-| `prompt-read(name?)`             | Before executing a skill/workflow — load its definition/template (LIST catalog when no name, DETAIL with {{var}} substitution) | Orchestrator + sub-agents needing guided execution           |
+|Operation|When|Who|
+|:--|:--|:--|
+|`memory-read(query)`|Start of task, during work — find past decisions, patterns, code facts|All agents (orchestrator + sub-agents)|
+|`memory-write`|After completing work — persist decisions, patterns, code facts|All agents (orchestrator + sub-agents)|
+|`memory-read(id/code)`|When a task prompt includes a memory code — retrieve full context|Sub-agents only|
+|`memory-write` (acknowledge)|After consuming a memory — mark it as used/reviewed|Sub-agents only|
+|`memory-read` (recap)|At macro-workflow start — summary of recent memory activity|Orchestrator|
+|`memory-write` (`type=decision`)|Log a structured architectural decision (importance=4)|All agents|
+|`task-read`|Sync — list/search/detail of pending, backlog, in_progress|Orchestrator + sub-agents|
+|`claim-manage`|Claim task start (`task_code` + `agent`) → `in_progress`|Agent executing the task|
+|`task-write(status=completed)`|Mark task done — auto-releases claim, expires linked handoffs|Agent executing the task|
+|`handoff-read`|Check incoming handoffs at workflow start; search/list pending|Orchestrator|
+|`handoff-write`|Create handoff ONLY for unfinished work (concrete next owner + steps)|Agent leaving work behind|
+|`standard-read(query)`|Hydrate — load applicable coding standards before implementation|All agents|
+|`standard-write`|After discovering a durable reusable pattern/convention worth persisting (check `standard-read` first)|Any agent that produced code/docs and found a normative rule|
+|`standard-delete`|Delete coding standards (single/bulk, UUID or code)|All agents|
+|`memory-delete`|Soft-delete memories (single/bulk, UUID or code)|All agents|
+|`task-delete`|Soft-delete tasks → canceled, release claims, expire handoffs|All agents|
+|`repo-summarize`|Archive session signals as task_archive summary|All agents|
+|`synthesize`|Composite synthesis via sampling (requires client sampling)|All agents|
+|`agent-context`|Compile token-budgeted cross-source context for an objective|All agents|
+|`observation-write`|Create/update/bulk/refresh exploration observations with fingerprints|All agents|
+|`observation-read`|Read observations by scope, subject, task, file, symbol, confidence|All agents|
+|`codebase-index`|Check index freshness/status before querying; refresh a stale index; `warmup:true` initializes the engine|All agents|
+|`codebase-read`|Primary codebase exploration (symbol/NL search, trace, file symbols, architecture, content grep, duplicate-body analysis)|All agents|
+|`prompt-read(name?)`|Before executing a skill/workflow — load its definition/template (LIST catalog when no name, DETAIL with {{var}} substitution)|Orchestrator + sub-agents needing guided execution|
 
 ## Rules
 
