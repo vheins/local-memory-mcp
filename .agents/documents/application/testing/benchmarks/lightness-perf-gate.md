@@ -11,12 +11,12 @@
 
 The PERF-001 promise is "lighter without losing function". The harness measures the _lighter_ half; this test file is the _without losing function_ half. It asserts only deterministic quantities — content hashes, row counts, SQLite page accounting, ranked ids — so it cannot flake under host load. Wall-clock, CPU and RSS are recorded, never asserted.
 
-| Gate                            | Proves                                                                | Deterministic?                |
+| Gate | Proves | Deterministic? |
 | ------------------------------- | --------------------------------------------------------------------- | ----------------------------- |
-| `/proc` parsers                 | VmRSS and VmHWM parse as distinct fields; CPU% math is correct        | yes                           |
-| Backfill determinism (PERF-003) | 0 rows on an unchanged corpus; only the changed row after a real edit | yes                           |
-| DB accounting (PERF-007)        | Size + freelist come from the production vacuum helpers               | yes                           |
-| Recall regression               | Zero degradation against a recorded baseline                          | yes (with a negative control) |
+| `/proc` parsers | VmRSS and VmHWM parse as distinct fields; CPU% math is correct | yes |
+| Backfill determinism (PERF-003) | 0 rows on an unchanged corpus; only the changed row after a real edit | yes |
+| DB accounting (PERF-007) | Size + freelist come from the production vacuum helpers | yes |
+| Recall regression | Zero degradation against a recorded baseline | yes (with a negative control) |
 
 The PERF-002 thread cap is proven separately by `src/mcp/tests/vectors.threads.test.ts` (constant default/clamp + `applyOnnxThreadConfig` wiring + `OMP_NUM_THREADS` ordering) and observed end-to-end by the harness `idle` vs `idle-eager` thread columns. This file does not restate it.
 
@@ -28,10 +28,10 @@ The positive case runs the real ONNX pipeline (`RealVectorStore` → `Xenova/all
 
 Measured on 2026-09-21 (Node v24.16.0, model loaded from the local cache, no network):
 
-| Scorer                                       | Mean recall @ k=5 | Queries at rank 1 |
+| Scorer | Mean recall @ k=5 | Queries at rank 1 |
 | -------------------------------------------- | ----------------: | ----------------: |
-| ONNX semantic                                |         **1.000** |             6 / 6 |
-| TF lexical (production `searchBySimilarity`) |             0.500 |             3 / 6 |
+| ONNX semantic | **1.000** | 6 / 6 |
+| TF lexical (production `searchBySimilarity`) | 0.500 | 3 / 6 |
 
 The TF baseline misses three of six paraphrases; the ONNX path finds all six. The gap is the evidence that the guard measures semantics rather than keyword overlap, and that the PERF-002..007 changes (all output-neutral for embedding values) kept that semantic recall intact.
 
@@ -72,14 +72,14 @@ The perf test is part of the `perf` project, so it runs under `npm run test:perf
 
 `npm run bench:lightness` boots the real combined daemon (esbuild-bundled from source, ephemeral port, fresh temp DB per boot) and records, per scenario: peak/average CPU (`/proc/<pid>/stat`), native thread count (`/proc/<pid>/task`), VmRSS/VmHWM/VmSize (`/proc/<pid>/status`), startup backfill rows, and DB size + freelist.
 
-| Scenario           | What it measures                                                                 |
+| Scenario | What it measures |
 | ------------------ | -------------------------------------------------------------------------------- |
-| `clean-startup`    | Cold-boot CPU burst, RSS, thread count; backfill must be 0 on an empty DB        |
+| `clean-startup` | Cold-boot CPU burst, RSS, thread count; backfill must be 0 on an empty DB |
 | `repeated-restart` | N boots on one pre-seeded DB; boot 1 backfills the corpus, later boots enqueue 0 |
-| `write-read-burst` | N dashboard write+read pairs; CPU/thread/RSS under load                          |
-| `idle`             | Lazy-warmup idle plateau (the shipped default)                                   |
-| `idle-eager`       | `EMBEDDING_LAZY_WARMUP=false` control — the only scenario that loads ONNX/ORT    |
-| `engines-active`   | Proactive engines on a fixture project — proves indexing/watcher reach `ready`   |
+| `write-read-burst` | N dashboard write+read pairs; CPU/thread/RSS under load |
+| `idle` | Lazy-warmup idle plateau (the shipped default) |
+| `idle-eager` | `EMBEDDING_LAZY_WARMUP=false` control — the only scenario that loads ONNX/ORT |
+| `engines-active` | Proactive engines on a fixture project — proves indexing/watcher reach `ready` |
 
 The `idle` vs `idle-eager` pair is the PERF-005 A/B: only the eager control loads the model, so the RSS delta is the retainer PERF-005 removed and the thread delta shows the PERF-002 pool cap.
 

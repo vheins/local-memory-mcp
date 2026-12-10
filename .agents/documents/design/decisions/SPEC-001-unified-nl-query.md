@@ -22,22 +22,22 @@ score = (vector_similarity × 0.40)
 
 ### Components
 
-| Component             | Weight | How It Is Calculated                                                  |
+| Component | Weight | How It Is Calculated |
 | --------------------- | ------ | --------------------------------------------------------------------- |
-| **vector_similarity** | 0.40   | Cosine similarity of the vector embedding (all-MiniLM-L6-v2, 384-dim) |
-| **keyword_score**     | 0.30   | FTS5 match score / LIKE relevance / code ranking tier                 |
-| **recency_boost**     | 0.15   | `min(1, days_since_update / 30)` — the newer, the higher              |
-| **domain_boost**      | 0.15   | Tags match, language match, workspace affinity (file path, branch)    |
+| **vector_similarity** | 0.40 | Cosine similarity of the vector embedding (all-MiniLM-L6-v2, 384-dim) |
+| **keyword_score** | 0.30 | FTS5 match score / LIKE relevance / code ranking tier |
+| **recency_boost** | 0.15 | `min(1, days_since_update / 30)` — the newer, the higher |
+| **domain_boost** | 0.15 | Tags match, language match, workspace affinity (file path, branch) |
 
 ### Adaptive Threshold
 
 > **CORRECTED (verified 2026-08-08):** shipped thresholds differ per domain (src/mcp/utils/constants.ts `SEARCH_THRESHOLDS`) — memory `{ smallSet: 0.10, largeSet: 0.40 }`, task `{ smallSet: 0.08, largeSet: 0.20 }`, standard `{ smallSet: 0.08, largeSet: 0.20 }`. The 0.08/0.20 values in the table below match task/standard only, not memory. The "least 1 result" guarantee is implemented (guarantee-at-least-1 in hybrid-search.ts).
 
-| Condition      | Threshold      |
+| Condition | Threshold |
 | -------------- | -------------- |
-| Results ≤ 5    | 0.08 (lenient) |
-| Results > 5    | 0.20 (strict)  |
-| Minimum return | 1 top result   |
+| Results ≤ 5 | 0.08 (lenient) |
+| Results > 5 | 0.20 (strict) |
+| Minimum return | 1 top result |
 
 ### Uniform Parameters
 
@@ -56,13 +56,13 @@ score = (vector_similarity × 0.40)
 
 ## Vector Embedding — Per Domain
 
-| Write Tool       | Embed Content                         | Trigger         | Status          |
+| Write Tool | Embed Content | Trigger | Status |
 | ---------------- | ------------------------------------- | --------------- | --------------- |
-| `memory-write`   | content (full)                        | Create & update | ✅ Yes          |
-| `standard-write` | name + content + context + stack      | Create & update | ✅ Yes          |
-| `task-write`     | title + description                   | Create & update | ❌ Not yet      |
-| `codebase-index` | symbol name + signature + doc_comment | Index/re-index  | ✅ Yes          |
-| `agent-context`  | —                                     | —               | N/A (read-only) |
+| `memory-write` | content (full) | Create & update | ✅ Yes |
+| `standard-write` | name + content + context + stack | Create & update | ✅ Yes |
+| `task-write` | title + description | Create & update | ❌ Not yet |
+| `codebase-index` | symbol name + signature + doc_comment | Index/re-index | ✅ Yes |
+| `agent-context` | — | — | N/A (read-only) |
 
 ## Changes Per Domain
 
@@ -122,14 +122,14 @@ The vector becomes an additional tier in `rankSymbols()`:
 
 Both domains already have hybrid scoring, but the formulas need to be unified:
 
-| Component         | Existing memory-read | Existing standard-read | Unified  |
+| Component | Existing memory-read | Existing standard-read | Unified |
 | ----------------- | -------------------: | ---------------------: | :------: |
-| vector_similarity |                 0.40 |                   0.40 | **0.40** |
-| keyword_score     |                    — |                   0.30 | **0.30** |
-| recency_boost     |                    — |                      — | **0.15** |
-| usage_boost       |                    — |                   0.05 |    —     |
-| domain_boost      |                    — |         0.25 (keyword) | **0.15** |
-| importance        |                 0.20 |                      — |    —     |
+| vector_similarity | 0.40 | 0.40 | **0.40** |
+| keyword_score | — | 0.30 | **0.30** |
+| recency_boost | — | — | **0.15** |
+| usage_boost | — | 0.05 | — |
+| domain_boost | — | 0.25 (keyword) | **0.15** |
+| importance | 0.20 | — | — |
 
 ## Unified Output
 

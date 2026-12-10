@@ -35,20 +35,20 @@ Latency: prepared statements, warm, `p50/p95/p99` over 300 iterations (8k corpus
 
 ### 3.1 Recall — trigram vs unicode61 (8k corpus, FTS-layer)
 
-| class               | oracle | u@10 | u@50      | t@10 | t@50      | trRaw@50 | found@50 (u/t) | winner                       |
+| class | oracle | u@10 | u@50 | t@10 | t@50 | trRaw@50 | found@50 (u/t) | winner |
 | ------------------- | ------ | ---- | --------- | ---- | --------- | -------- | -------------- | ---------------------------- |
-| latin-token-initial | 27,664 | 0.5% | 2.3%      | 0.5% | 2.3%      | 2.3%     | 400/400        | tie                          |
-| latin-midword       | 2,100  | 0.0% | 0.0%      | 3.7% | **18.3%** | 18.3%    | 0/250          | **trigram +18.3pp**          |
-| tech-ident          | 1,016  | 6.5% | 32.3%     | 6.5% | 32.3%     | 32.3%    | 300/300        | tie                          |
-| hyphen              | 306    | 5.7% | 27.1%     | 6.0% | **30.4%** | 30.4%    | 100/100        | trigram +3.3pp               |
-| cjk (2-char)        | 1,317  | 2.5% | **12.4%** | 0.0% | 0.0%      | 0.0%     | 100/0          | **unicode61 +12.4pp**        |
-| cjk-midrun (2-char) | 132    | 0.0% | 0.0%      | 0.0% | 0.0%      | 0.0%     | 0/0            | tie (both 0)                 |
-| cjk-run3 (≥3-char)  | 412    | 1.8% | 8.9%      | 5.6% | **27.9%** | 27.9%    | 50/100         | **trigram +19.0pp**          |
-| cjk-3char (mid-run) | 294    | 0.0% | 0.0%      | 6.9% | **34.4%** | 34.4%    | 0/100          | **trigram +34.4pp**          |
-| short (<3 chars)    | 16,893 | 0.4% | **1.9%**  | 0.0% | 0.0%      | 0.0%     | 250/0          | **unicode61 +1.9pp**         |
-| case                | 4,435  | 0.5% | 2.4%      | 0.5% | 2.4%      | 2.4%     | 100/100        | tie                          |
-| diacritic           | 0      | —    | —         | —    | —         | —        | 50/0           | **unicode61** (LIKE finds 0) |
-| id (Indonesian)     | 2,241  | 4.1% | 20.7%     | 4.1% | 20.7%     | 20.7%    | 250/250        | tie                          |
+| latin-token-initial | 27,664 | 0.5% | 2.3% | 0.5% | 2.3% | 2.3% | 400/400 | tie |
+| latin-midword | 2,100 | 0.0% | 0.0% | 3.7% | **18.3%** | 18.3% | 0/250 | **trigram +18.3pp** |
+| tech-ident | 1,016 | 6.5% | 32.3% | 6.5% | 32.3% | 32.3% | 300/300 | tie |
+| hyphen | 306 | 5.7% | 27.1% | 6.0% | **30.4%** | 30.4% | 100/100 | trigram +3.3pp |
+| cjk (2-char) | 1,317 | 2.5% | **12.4%** | 0.0% | 0.0% | 0.0% | 100/0 | **unicode61 +12.4pp** |
+| cjk-midrun (2-char) | 132 | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 0/0 | tie (both 0) |
+| cjk-run3 (≥3-char) | 412 | 1.8% | 8.9% | 5.6% | **27.9%** | 27.9% | 50/100 | **trigram +19.0pp** |
+| cjk-3char (mid-run) | 294 | 0.0% | 0.0% | 6.9% | **34.4%** | 34.4% | 0/100 | **trigram +34.4pp** |
+| short (<3 chars) | 16,893 | 0.4% | **1.9%** | 0.0% | 0.0% | 0.0% | 250/0 | **unicode61 +1.9pp** |
+| case | 4,435 | 0.5% | 2.4% | 0.5% | 2.4% | 2.4% | 100/100 | tie |
+| diacritic | 0 | — | — | — | — | — | 50/0 | **unicode61** (LIKE finds 0) |
+| id (Indonesian) | 2,241 | 4.1% | 20.7% | 4.1% | 20.7% | 20.7% | 250/250 | tie |
 
 The 50k run reproduces the same pattern (midword +2.7pp trigram, cjk 2.1% vs 0% unicode, cjk-3char +5.7pp trigram, short 0.3% vs 0%).
 
@@ -56,12 +56,12 @@ The 50k run reproduces the same pattern (midword +2.7pp trigram, cjk 2.1% vs 0% 
 
 ### 3.2 Index size
 
-| corpus                      | unicode61  | trigram    | delta     |
+| corpus | unicode61 | trigram | delta |
 | --------------------------- | ---------- | ---------- | --------- |
-| 8k repetitive (upper bound) | 868 KiB    | 6,032 KiB  | **×6.95** |
-| 8k unique (realistic)       | 1,848 KiB  | 10,320 KiB | **×5.58** |
-| 50k repetitive              | 6,032 KiB  | 28,868 KiB | ×4.79     |
-| 50k unique                  | 11,520 KiB | 58,984 KiB | ×5.12     |
+| 8k repetitive (upper bound) | 868 KiB | 6,032 KiB | **×6.95** |
+| 8k unique (realistic) | 1,848 KiB | 10,320 KiB | **×5.58** |
+| 50k repetitive | 6,032 KiB | 28,868 KiB | ×4.79 |
+| 50k unique | 11,520 KiB | 58,984 KiB | ×5.12 |
 
 Vocab (8k, fts5vocab `instance`): unicode61 **142,333** tokens / 16,333 terms; trigram **931,299** tokens / 2,984 terms — **6.5× the token count** for ~5× the bytes.
 
@@ -69,13 +69,13 @@ Vocab (8k, fts5vocab `instance`): unicode61 **142,333** tokens / 16,333 terms; t
 
 ### 3.3 Latency — p50/p95 (ms), 8k corpus (300 iters), 50k in brackets (120 iters)
 
-| shape                                        | unicode61               | trigram                     | trigramRaw | LIKE baseline |
+| shape | unicode61 | trigram | trigramRaw | LIKE baseline |
 | -------------------------------------------- | ----------------------- | --------------------------- | ---------- | ------------- |
-| single-broad `sqlite`                        | 2.23 / 2.83 [11.5/13.7] | 3.35 / 4.40 [17.9/20.5]     | 3.14       | 0.34 [0.35]   |
-| single-cjk `记忆`                            | 0.35 / 0.45 [1.23/1.74] | 0.02 / 0.03 [0.02/0.04]     | 0.01       | 0.72 [0.75]   |
-| multi-and `vector embedding semantic search` | 1.99 / 2.39 [9.9/15.6]  | **5.74 / 6.79** [32.0/43.3] | 4.79       | 3.22 [20.6]   |
-| phrase `"semantic search"`                   | 0.67 / 0.98 [2.8/4.8]   | 2.61 / 3.74 [11.2/15.7]     | 2.52       | 3.71 [21.9]   |
-| short `e` (pathological)                     | 3.20 / 3.71 [18.5/22.7] | 0.05 / 0.07 [0.07/0.11]     | 0.01       | 0.15 [0.20]   |
+| single-broad `sqlite` | 2.23 / 2.83 [11.5/13.7] | 3.35 / 4.40 [17.9/20.5] | 3.14 | 0.34 [0.35] |
+| single-cjk `记忆` | 0.35 / 0.45 [1.23/1.74] | 0.02 / 0.03 [0.02/0.04] | 0.01 | 0.72 [0.75] |
+| multi-and `vector embedding semantic search` | 1.99 / 2.39 [9.9/15.6] | **5.74 / 6.79** [32.0/43.3] | 4.79 | 3.22 [20.6] |
+| phrase `"semantic search"` | 0.67 / 0.98 [2.8/4.8] | 2.61 / 3.74 [11.2/15.7] | 2.52 | 3.71 [21.9] |
+| short `e` (pathological) | 3.20 / 3.71 [18.5/22.7] | 0.05 / 0.07 [0.07/0.11] | 0.01 | 0.15 [0.20] |
 
 Notes:
 
@@ -87,12 +87,12 @@ Notes:
 
 | query (len) | LIKE oracle | unicode61 found@50 | trigram found@50 |
 | ----------- | ----------- | ------------------ | ---------------- |
-| `ui` (2)    | 1,947       | 50                 | **0**            |
-| `go` (2)    | 1,230       | 50                 | **0**            |
-| `ts` (2)    | 3,140       | 50                 | **0**            |
-| `id` (2)    | 2,018       | 50                 | **0**            |
-| `e` (1)     | 8,000       | 50                 | **0**            |
-| `AI` (2)    | 558         | 0 (mid-word only)  | **0**            |
+| `ui` (2) | 1,947 | 50 | **0** |
+| `go` (2) | 1,230 | 50 | **0** |
+| `ts` (2) | 3,140 | 50 | **0** |
+| `id` (2) | 2,018 | 50 | **0** |
+| `e` (1) | 8,000 | 50 | **0** |
+| `AI` (2) | 558 | 0 (mid-word only) | **0** |
 
 Trigram cannot index or query <3-char tokens — **every** 1–2 char query returns 0 rows and always falls back to LIKE. unicode61 covers token-initial short terms natively (`ui*`, `go*`, `ts*`, `id*`, `e*` all return rows). This is a broad FTS-layer coverage regression for common terms (`ui`, `AI`, `ts`, `go`, `id`, `fs`, …), insulated only by the LIKE fallback (which adds a full scan on top of the empty FTS call).
 
@@ -114,17 +114,17 @@ The plan shape is identical between tokenizers; the measured latency gap comes f
 
 ## 4. CJK findings
 
-| probe                  | len | LIKE oracle | unicode61  | trigram    | trigramRaw |
+| probe | len | LIKE oracle | unicode61 | trigram | trigramRaw |
 | ---------------------- | --- | ----------- | ---------- | ---------- | ---------- |
-| `记忆` (run-initial)   | 2   | 266         | 50 (18.8%) | **0**      | 0          |
-| `语义` (run-initial)   | 2   | 162         | 50 (30.9%) | **0**      | 0          |
-| `向量` (mid-run)       | 2   | 463         | 0          | **0**      | 0          |
-| `索引` (mid-run)       | 2   | 426         | 0          | **0**      | 0          |
-| `理系` (mid-run)       | 2   | 132         | 0          | **0**      | 0          |
-| `管理系统` (run tail)  | 4   | 132         | 0          | 50 (37.9%) | 50         |
-| `数据库` (run-initial) | 3   | 280         | 50 (17.9%) | 50 (17.9%) | 50         |
-| `理系统` (mid-run)     | 3   | 132         | 0          | 50 (37.9%) | 50         |
-| `量搜索` (mid-run)     | 3   | 162         | 0          | 50 (30.9%) | 50         |
+| `记忆` (run-initial) | 2 | 266 | 50 (18.8%) | **0** | 0 |
+| `语义` (run-initial) | 2 | 162 | 50 (30.9%) | **0** | 0 |
+| `向量` (mid-run) | 2 | 463 | 0 | **0** | 0 |
+| `索引` (mid-run) | 2 | 426 | 0 | **0** | 0 |
+| `理系` (mid-run) | 2 | 132 | 0 | **0** | 0 |
+| `管理系统` (run tail) | 4 | 132 | 0 | 50 (37.9%) | 50 |
+| `数据库` (run-initial) | 3 | 280 | 50 (17.9%) | 50 (17.9%) | 50 |
+| `理系统` (mid-run) | 3 | 132 | 0 | 50 (37.9%) | 50 |
+| `量搜索` (mid-run) | 3 | 162 | 0 | 50 (30.9%) | 50 |
 
 Conclusions, verified empirically:
 
@@ -147,12 +147,12 @@ Conclusions, verified empirically:
 
 Switch to `trigram` **only if ALL four conditions hold**:
 
-| #   | condition                                                     | threshold                                                 | measured                                                                                  | pass?                  |
+| # | condition | threshold | measured | pass? |
 | --- | ------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ---------------------- |
-| G1  | index-size delta, realistic (unique) corpus                   | **≤ 2.5×**                                                | **×5.58** (8k) / **×5.12** (50k); ×4.79–6.95 across corpora                               | ❌ **FAIL**            |
-| G2  | trigram recall ≥ unicode61 on the classes it exists for (@50) | **+10 pp** latin-midword, cjk-run≥3                       | midword **+18.3**, cjk-run3 **+19.0**, cjk-3char **+34.4**                                | ✅ pass                |
-| G3  | no regression where unicode61 currently wins                  | trigram @50 **≥** unicode61 @50 on 2-char CJK and <3-char | cjk **0% vs 12.4%**, short **0% vs 1.9%**, diacritic **0 vs 50**                          | ❌ **FAIL**            |
-| G4  | recall target is FTS-layer-only (fallback is free)            | —                                                         | LIKE full-scan is 3–22 ms at scale; every trigram-missed query pays FTS-empty + LIKE-scan | ❌ **FAIL** (not free) |
+| G1 | index-size delta, realistic (unique) corpus | **≤ 2.5×** | **×5.58** (8k) / **×5.12** (50k); ×4.79–6.95 across corpora | ❌ **FAIL** |
+| G2 | trigram recall ≥ unicode61 on the classes it exists for (@50) | **+10 pp** latin-midword, cjk-run≥3 | midword **+18.3**, cjk-run3 **+19.0**, cjk-3char **+34.4** | ✅ pass |
+| G3 | no regression where unicode61 currently wins | trigram @50 **≥** unicode61 @50 on 2-char CJK and <3-char | cjk **0% vs 12.4%**, short **0% vs 1.9%**, diacritic **0 vs 50** | ❌ **FAIL** |
+| G4 | recall target is FTS-layer-only (fallback is free) | — | LIKE full-scan is 3–22 ms at scale; every trigram-missed query pays FTS-empty + LIKE-scan | ❌ **FAIL** (not free) |
 
 **G1 and G3 fail decisively** (measured ×5.1–7.0 index growth vs the ≤2.5× budget; and 2-char CJK + <3-char recall drops to 0). The "escalate to trigram if CJK recall is insufficient" path documented in `optimization-memories-fts5.md` §2.4/§7 is therefore **not the correct escalation**: trigram does not improve the CJK pattern that dominates (2-char words) — it eliminates it.
 

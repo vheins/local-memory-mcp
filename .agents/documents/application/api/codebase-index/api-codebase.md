@@ -6,21 +6,21 @@
 
 Tree-sitter + WASM index for codebase exploration. Mandatory first tool for ALL codebase context discovery.
 
-| Tool             | Kind  | Auto-infer Mode                                                                          | Description                            |
+| Tool | Kind | Auto-infer Mode | Description |
 | :--------------- | :---- | :--------------------------------------------------------------------------------------- | :------------------------------------- |
-| `codebase-index` | write | `repo` alone→status, `repoPath`+`repo`→index, `warmup:true`→warmup                       | Freshness/count + tree-sitter scan     |
-| `codebase-read`  | read  | `query`→search, `name`→trace, `filePath`→file symbols, `content`→grep, none→architecture | Symbol/NL search, trace, file, content |
+| `codebase-index` | write | `repo` alone→status, `repoPath`+`repo`→index, `warmup:true`→warmup | Freshness/count + tree-sitter scan |
+| `codebase-read` | read | `query`→search, `name`→trace, `filePath`→file symbols, `content`→grep, none→architecture | Symbol/NL search, trace, file, content |
 
 `codebase-read` modes (auto-infer from params):
 
-| Mode           | Trigger                   | Description                          |
+| Mode | Trigger | Description |
 | :------------- | :------------------------ | :----------------------------------- |
-| `search`       | `query` with spaces or NL | Symbol + NL search (hybrid)          |
-| `symbol`       | `query` single term       | Symbol name search                   |
-| `trace`        | `name` without `query`    | Definition + cross-file usages       |
-| `file`         | `filePath`                | Symbols in file                      |
-| `content`      | `content` (regex)         | Grep indexed file contents           |
-| `architecture` | none of above             | Repo tree + stats; `depth` only here |
+| `search` | `query` with spaces or NL | Symbol + NL search (hybrid) |
+| `symbol` | `query` single term | Symbol name search |
+| `trace` | `name` without `query` | Definition + cross-file usages |
+| `file` | `filePath` | Symbols in file |
+| `content` | `content` (regex) | Grep indexed file contents |
+| `architecture` | none of above | Repo tree + stats; `depth` only here |
 
 `depth` param applies ONLY inside architecture mode (1–5, default 1).
 
@@ -28,10 +28,10 @@ Priority (STRICT): `codebase-index` status check → if stale trigger index → 
 
 ## 2. Authentication
 
-| Surface                     | Auth                       | Details                                                          |
+| Surface | Auth | Details |
 | :-------------------------- | :------------------------- | :--------------------------------------------------------------- |
-| MCP stdio                   | None                       | Session `repo` from basename; `owner` not used (repo-keyed only) |
-| Dashboard `/api/codebase/*` | Optional `DASHBOARD_TOKEN` | `Authorization: Bearer <token>`                                  |
+| MCP stdio | None | Session `repo` from basename; `owner` not used (repo-keyed only) |
+| Dashboard `/api/codebase/*` | Optional `DASHBOARD_TOKEN` | `Authorization: Bearer <token>` |
 
 Codebase index is repo-keyed only (no `owner` column) — per ADR-008 out-of-scope for owner isolation. Env: `CODEBASE_AUTO_INDEX`, `CODEBASE_INDEX_WORKERS=4`, `CODEBASE_INDEX_PARSE_TIMEOUT_MS=10000`.
 
@@ -39,49 +39,49 @@ Codebase index is repo-keyed only (no `owner` column) — per ADR-008 out-of-sco
 
 ### codebase-index
 
-| Name           | Type       | Required | Default | Description                         |
+| Name | Type | Required | Default | Description |
 | :------------- | :--------- | :------- | :------ | :---------------------------------- |
-| `repo`         | `string`   | Yes      | —       | Repo name (e.g. `local-memory-mcp`) |
-| `repoPath`     | `string`   | No       | —       | Absolute path → triggers index scan |
-| `owner`        | `string`   | No       | —       | Ignored (repo-keyed)                |
-| `force`        | `boolean`  | No       | `false` | Force re-index even if fresh        |
-| `warmup`       | `boolean`  | No       | `false` | Warm engine without scan            |
-| `includeGlobs` | `string[]` | No       | —       | Include patterns                    |
-| `excludeGlobs` | `string[]` | No       | —       | Exclude patterns                    |
+| `repo` | `string` | Yes | — | Repo name (e.g. `local-memory-mcp`) |
+| `repoPath` | `string` | No | — | Absolute path → triggers index scan |
+| `owner` | `string` | No | — | Ignored (repo-keyed) |
+| `force` | `boolean` | No | `false` | Force re-index even if fresh |
+| `warmup` | `boolean` | No | `false` | Warm engine without scan |
+| `includeGlobs` | `string[]` | No | — | Include patterns |
+| `excludeGlobs` | `string[]` | No | — | Exclude patterns |
 
 Auto-infer: `repo` alone → status; `repoPath`+`repo` → index; `warmup:true` → warmup.
 
 ### codebase-read
 
-| Name             | Type                  | Required | Default | Description                                                                                |
+| Name | Type | Required | Default | Description |
 | :--------------- | :-------------------- | :------- | :------ | :----------------------------------------------------------------------------------------- |
-| `query`          | `string`              | No       | —       | Search query. Inline `key:value` tags (`kind:function`, `language:php`, `file:src/foo.ts`) |
-| `name`           | `string`              | No       | —       | Symbol trace (definition + usages)                                                         |
-| `filePath`       | `string`              | No       | —       | File symbols                                                                               |
-| `content`        | `string`              | No       | —       | Regex grep over indexed contents (max 200 chars, ReDoS guard)                              |
-| `depth`          | `integer` 1–5         | No       | `1`     | Architecture depth (only in architecture mode)                                             |
-| `repo` / `repos` | `string` / `string[]` | No       | session | Scope (repo-keyed)                                                                         |
-| `owner`          | `string`              | No       | `""`    | Ignored                                                                                    |
-| `kind`           | `string`/`string[]`   | No       | —       | Filter: `function`, `class`, `interface`, etc.                                             |
-| `language`       | `string`              | No       | —       | Language filter                                                                            |
-| `limit`          | `integer` 1–200       | No       | `20`    | Max results                                                                                |
-| `offset`         | `integer` ≥0          | No       | `0`     | Offset                                                                                     |
-| `regex`          | `boolean`             | No       | `false` | Regex mode for query                                                                       |
-| `json`           | `boolean`             | No       | `false` | Structured flag                                                                            |
+| `query` | `string` | No | — | Search query. Inline `key:value` tags (`kind:function`, `language:php`, `file:src/foo.ts`) |
+| `name` | `string` | No | — | Symbol trace (definition + usages) |
+| `filePath` | `string` | No | — | File symbols |
+| `content` | `string` | No | — | Regex grep over indexed contents (max 200 chars, ReDoS guard) |
+| `depth` | `integer` 1–5 | No | `1` | Architecture depth (only in architecture mode) |
+| `repo` / `repos` | `string` / `string[]` | No | session | Scope (repo-keyed) |
+| `owner` | `string` | No | `""` | Ignored |
+| `kind` | `string`/`string[]` | No | — | Filter: `function`, `class`, `interface`, etc. |
+| `language` | `string` | No | — | Language filter |
+| `limit` | `integer` 1–200 | No | `20` | Max results |
+| `offset` | `integer` ≥0 | No | `0` | Offset |
+| `regex` | `boolean` | No | `false` | Regex mode for query |
+| `json` | `boolean` | No | `false` | Structured flag |
 
 ## 4. Request Body
 
 Content-Type: `application/json` via `tools/call`.
 
-| Field      | Type      | Required             | Schema            |
+| Field | Type | Required | Schema |
 | :--------- | :-------- | :------------------- | :---------------- |
-| `repo`     | `string`  | `codebase-index`:Yes | `minLength:1`     |
-| `repoPath` | `string`  | No                   | Absolute path     |
-| `query`    | `string`  | No                   | Search text       |
-| `name`     | `string`  | No                   | Symbol name       |
-| `filePath` | `string`  | No                   | Relative path     |
-| `content`  | `string`  | No                   | Regex ≤200 chars  |
-| `depth`    | `integer` | No                   | `1–5` (arch only) |
+| `repo` | `string` | `codebase-index`:Yes | `minLength:1` |
+| `repoPath` | `string` | No | Absolute path |
+| `query` | `string` | No | Search text |
+| `name` | `string` | No | Symbol name |
+| `filePath` | `string` | No | Relative path |
+| `content` | `string` | No | Regex ≤200 chars |
+| `depth` | `integer` | No | `1–5` (arch only) |
 
 Architecture mode: no `query`/`name`/`filePath`/`content` present.
 
@@ -308,14 +308,14 @@ components:
 
 ## 8. Cross-References
 
-| Link                                                        | Description                          |
+| Link | Description |
 | :---------------------------------------------------------- | :----------------------------------- |
-| `../../modules/codebase-index/overview.md`                  | Codebase module overview             |
-| `../../../src/mcp/prompts/server/instructions.md`           | Canonical contract (strict priority) |
-| `../../../src/mcp/tools/schemas/codebase.ts`                | Zod schemas                          |
-| `../../../src/mcp/types/tool-definitions/codebase-index.ts` | Derived definitions                  |
-| `../../../src/mcp/codebase-index/`                          | Indexer implementation               |
-| `../../modules/codebase-index/runbook.md`                   | Operations runbook                   |
+| `../../modules/codebase-index/overview.md` | Codebase module overview |
+| `../../../src/mcp/prompts/server/instructions.md` | Canonical contract (strict priority) |
+| `../../../src/mcp/tools/schemas/codebase.ts` | Zod schemas |
+| `../../../src/mcp/types/tool-definitions/codebase-index.ts` | Derived definitions |
+| `../../../src/mcp/codebase-index/` | Indexer implementation |
+| `../../modules/codebase-index/runbook.md` | Operations runbook |
 
 ---
 
@@ -335,20 +335,20 @@ The Codebase Index provides **2 MCP tools** for indexing and querying source cod
 
 Read tools that expose a `json` flag follow one contract in every auto-inferred mode:
 
-| Request                  | `content`                          | `structuredContent`                                      |
+| Request | `content` | `structuredContent` |
 | :----------------------- | :--------------------------------- | :------------------------------------------------------- |
-| `json: false` or omitted | One non-empty compact text summary | Omitted                                                  |
-| `json: true`             | The same compact text summary      | Present; full objects are not serialized again into text |
+| `json: false` or omitted | One non-empty compact text summary | Omitted |
+| `json: true` | The same compact text summary | Present; full objects are not serialized again into text |
 
 Successful structured read responses carry stable top-level `schema` and `mode` discriminators. Existing domain fields remain at their historical paths for backward compatibility; payloads are not duplicated under generic aliases because that would waste context tokens.
 
-| Tool            | Stable `schema`                                                  | Modes                                             |
+| Tool | Stable `schema` | Modes |
 | :-------------- | :--------------------------------------------------------------- | :------------------------------------------------ |
-| `memory-read`   | `memory-read`                                                    | `recap`, `search`, `detail`                       |
-| `standard-read` | `standard-read`                                                  | `list`, `search`, `detail`                        |
-| `task-read`     | `task-read/<mode>` (legacy value retained)                       | `list`, `search`, `detail`                        |
-| `handoff-read`  | `handoff-read`; `claim-list` for claims (legacy values retained) | `list`, `search`, `claims`, `detail`              |
-| `codebase-read` | `codebase-read`                                                  | `architecture`, `search`, `file`, `trace`, `code` |
+| `memory-read` | `memory-read` | `recap`, `search`, `detail` |
+| `standard-read` | `standard-read` | `list`, `search`, `detail` |
+| `task-read` | `task-read/<mode>` (legacy value retained) | `list`, `search`, `detail` |
+| `handoff-read` | `handoff-read`; `claim-list` for claims (legacy values retained) | `list`, `search`, `claims`, `detail` |
+| `codebase-read` | `codebase-read` | `architecture`, `search`, `file`, `trace`, `code` |
 
 `codebase-index` is the documented exception: it has no `json` input and always returns structured content because INDEX/STATUS results are protocol-operational data rather than optional read detail. Errors use the separate `schema: "tool-error"` contract in §1.5.
 
@@ -367,14 +367,14 @@ Unified write + status tool. Mode auto-inferred from parameters per ADR-005:
 
 ### 1.2 Input Schema
 
-| Parameter      | Type            | Required | Default | Mode  | Description                                                             |
+| Parameter | Type | Required | Default | Mode | Description |
 | :------------- | :-------------- | :------- | :------ | :---- | :---------------------------------------------------------------------- |
-| `repo`         | `string`        | Yes      | —       | both  | Repository name (auto-normalized — an `owner/repo` prefix is stripped). |
-| `owner`        | `string`        | No       | —       | both  | GitHub owner/org scope; auto-inferred from the session when omitted.    |
-| `repoPath`     | `string`        | No       | —       | INDEX | Absolute filesystem path to the repository.                             |
-| `force`        | `boolean`       | No       | `false` | INDEX | Force full re-index, ignoring stored checksums.                         |
-| `includeGlobs` | `array<string>` | No       | —       | INDEX | Include only files matching these glob patterns.                        |
-| `excludeGlobs` | `array<string>` | No       | —       | INDEX | Exclude files matching these glob patterns.                             |
+| `repo` | `string` | Yes | — | both | Repository name (auto-normalized — an `owner/repo` prefix is stripped). |
+| `owner` | `string` | No | — | both | GitHub owner/org scope; auto-inferred from the session when omitted. |
+| `repoPath` | `string` | No | — | INDEX | Absolute filesystem path to the repository. |
+| `force` | `boolean` | No | `false` | INDEX | Force full re-index, ignoring stored checksums. |
+| `includeGlobs` | `array<string>` | No | — | INDEX | Include only files matching these glob patterns. |
+| `excludeGlobs` | `array<string>` | No | — | INDEX | Exclude files matching these glob patterns. |
 
 **Default exclusions (always applied):** `node_modules`, `.git`, `dist`, `.next`, `build`, `coverage`, `__pycache__`, `.venv`, `vendor`, `target`, `.DS_Store`.
 
@@ -435,13 +435,13 @@ Failed operations return `isError: true`, one concise text item, and this stable
 
 Partial bulk operations also use `isError: true` with `code: "PARTIAL_FAILURE"` while retaining successful item results at their existing top-level paths. Unknown exceptions become `INTERNAL_ERROR`; raw exception messages and filesystem details remain server-side in logs.
 
-| Scenario                 | Code               | Retryable |
+| Scenario | Code | Retryable |
 | :----------------------- | :----------------- | :-------- |
-| Invalid arguments        | `VALIDATION_ERROR` | No        |
-| Path does not exist      | `PATH_NOT_FOUND`   | No        |
-| Path is not a directory  | `NOT_A_DIRECTORY`  | No        |
-| Index failed internally  | `INDEX_FAILED`     | Yes       |
-| Unknown internal failure | `INTERNAL_ERROR`   | No        |
+| Invalid arguments | `VALIDATION_ERROR` | No |
+| Path does not exist | `PATH_NOT_FOUND` | No |
+| Path is not a directory | `NOT_A_DIRECTORY` | No |
+| Index failed internally | `INDEX_FAILED` | Yes |
+| Unknown internal failure | `INTERNAL_ERROR` | No |
 
 ### 1.6 Runnable Examples
 
@@ -499,37 +499,37 @@ Unified read-only access to the codebase index. Mode auto-inferred from paramete
 
 ### 2.2 Input Schema
 
-| Parameter             | Type                 | Required | Default | Mode               | Description                                                                                                                                                                     |
+| Parameter | Type | Required | Default | Mode | Description |
 | :-------------------- | :------------------- | :------- | :------ | :----------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `repo`                | `string`             | No\*     | —       | all                | Repository name (normalized). **SEARCH requires `repo` or `repos`** — without either it rejects to prevent cross-tenant leaks.                                                  |
-| `repos`               | `array<string>`      | No       | —       | SEARCH             | Cross-repo search scope; each value normalized. Capped at 50.                                                                                                                   |
-| `owner`               | `string`             | No       | `""`    | all                | GitHub owner/org; auto-inferred from session when omitted.                                                                                                                      |
-| `name`                | `string`             | No       | —       | TRACE              | Symbol name to trace (exact match with fallback variants).                                                                                                                      |
-| `filePath`            | `string`             | No       | —       | FILE               | Relative file path from repository root.                                                                                                                                        |
-| `query`               | `string`             | No       | —       | SEARCH             | Search query (code-like term or natural language).                                                                                                                              |
-| `content`             | `string`             | No       | —       | CODE               | Substring or regex needle to grep in indexed file contents (trimmed; empty → no-op empty result).                                                                               |
-| `regex`               | `boolean`            | No       | `false` | CODE               | Treat `content` as a regular expression (case-insensitive; ReDoS-guarded).                                                                                                      |
-| `language`            | `string`             | No       | —       | CODE               | Only grep files whose `codebase_files.language` matches (case-insensitive).                                                                                                     |
-| `repoPath`            | `string`             | No       | —       | CODE, ARCHITECTURE | Absolute path of the indexed repo on disk. **Required for CODE** (content is read from disk); optional for ARCHITECTURE (enables `package.json`/shebang entry-point exclusion). |
-| `depth`               | `number`             | No       | `2`     | ARCHITECTURE       | Directory tree depth limit (1–5).                                                                                                                                               |
-| `includeSymbolCounts` | `boolean`            | No       | `true`  | ARCHITECTURE       | Include per-file symbol kind counts in tree.                                                                                                                                    |
-| `includeReferences`   | `boolean`            | No       | `true`  | TRACE              | Include call-site references in TRACE output.                                                                                                                                   |
-| `kind`                | `string \| string[]` | No       | —       | SEARCH             | Filter by symbol kind (e.g. `function`, `class`).                                                                                                                               |
-| `filePath`            | `string`             | No       | —       | SEARCH             | Filter to symbols declared in a specific file.                                                                                                                                  |
-| `exportedOnly`        | `boolean`            | No       | —       | SEARCH             | When `true`, only return exported symbols.                                                                                                                                      |
-| `limit`               | `number`             | No       | `50`    | SEARCH             | Maximum results to return (1–200).                                                                                                                                              |
-| `offset`              | `number`             | No       | `0`     | SEARCH             | Pagination offset.                                                                                                                                                              |
-| `json`                | `boolean`            | No       | `false` | all                | Return raw JSON without Markdown wrapping.                                                                                                                                      |
+| `repo` | `string` | No\* | — | all | Repository name (normalized). **SEARCH requires `repo` or `repos`** — without either it rejects to prevent cross-tenant leaks. |
+| `repos` | `array<string>` | No | — | SEARCH | Cross-repo search scope; each value normalized. Capped at 50. |
+| `owner` | `string` | No | `""` | all | GitHub owner/org; auto-inferred from session when omitted. |
+| `name` | `string` | No | — | TRACE | Symbol name to trace (exact match with fallback variants). |
+| `filePath` | `string` | No | — | FILE | Relative file path from repository root. |
+| `query` | `string` | No | — | SEARCH | Search query (code-like term or natural language). |
+| `content` | `string` | No | — | CODE | Substring or regex needle to grep in indexed file contents (trimmed; empty → no-op empty result). |
+| `regex` | `boolean` | No | `false` | CODE | Treat `content` as a regular expression (case-insensitive; ReDoS-guarded). |
+| `language` | `string` | No | — | CODE | Only grep files whose `codebase_files.language` matches (case-insensitive). |
+| `repoPath` | `string` | No | — | CODE, ARCHITECTURE | Absolute path of the indexed repo on disk. **Required for CODE** (content is read from disk); optional for ARCHITECTURE (enables `package.json`/shebang entry-point exclusion). |
+| `depth` | `number` | No | `2` | ARCHITECTURE | Directory tree depth limit (1–5). |
+| `includeSymbolCounts` | `boolean` | No | `true` | ARCHITECTURE | Include per-file symbol kind counts in tree. |
+| `includeReferences` | `boolean` | No | `true` | TRACE | Include call-site references in TRACE output. |
+| `kind` | `string \| string[]` | No | — | SEARCH | Filter by symbol kind (e.g. `function`, `class`). |
+| `filePath` | `string` | No | — | SEARCH | Filter to symbols declared in a specific file. |
+| `exportedOnly` | `boolean` | No | — | SEARCH | When `true`, only return exported symbols. |
+| `limit` | `number` | No | `50` | SEARCH | Maximum results to return (1–200). |
+| `offset` | `number` | No | `0` | SEARCH | Pagination offset. |
+| `json` | `boolean` | No | `false` | all | Return raw JSON without Markdown wrapping. |
 
 ### 2.3 SEARCH Strategy (Ranking Tiers)
 
-| Tier | Strategy         | Description                                                                                    |
+| Tier | Strategy | Description |
 | :--- | :--------------- | :--------------------------------------------------------------------------------------------- |
-| 1    | Exact match      | Symbol name equals the query exactly (case-insensitive).                                       |
-| 2    | Camel-case match | Query matches camel-case boundaries (e.g., `formatOrd` → `formatOrder`).                       |
-| 3    | Prefix match     | Symbol name starts with the query.                                                             |
-| 4    | Substring match  | Query appears anywhere in the symbol name.                                                     |
-| 5    | FTS5 fallback    | Full-text search on `name`, `doc_comment`, and `signature` (signature added by migration v18). |
+| 1 | Exact match | Symbol name equals the query exactly (case-insensitive). |
+| 2 | Camel-case match | Query matches camel-case boundaries (e.g., `formatOrd` → `formatOrder`). |
+| 3 | Prefix match | Symbol name starts with the query. |
+| 4 | Substring match | Query appears anywhere in the symbol name. |
+| 5 | FTS5 fallback | Full-text search on `name`, `doc_comment`, and `signature` (signature added by migration v18). |
 
 Results are further refined by **vector similarity blending** within each tier (cosine similarity × 0.30 + tier score × 0.70).
 
@@ -632,17 +632,17 @@ Results are further refined by **vector similarity blending** within each tier (
 
 ### 2.5 Error Codes
 
-| Scenario               | Code                  | Behavior                                                                                |
+| Scenario | Code | Behavior |
 | :--------------------- | :-------------------- | :-------------------------------------------------------------------------------------- |
-| Symbol not found       | `SYMBOL_NOT_FOUND`    | `{ error: "Symbol \"X\" not found", code: "SYMBOL_NOT_FOUND" }`                         |
-| Multiple matches       | `AMBIGUOUS_SYMBOL`    | `{ error: "Ambiguous symbol \"X\"", code: "AMBIGUOUS_SYMBOL", disambiguation: [] }`     |
-| File not indexed       | `FILE_NOT_INDEXED`    | `{ error: "File not indexed...", code: "FILE_NOT_INDEXED" }`                            |
-| CODE: no repo          | `REPO_REQUIRED`       | `{ error: "Mode 'code' requires a concrete 'repo'", code: "REPO_REQUIRED" }`            |
-| CODE: no path          | `REPO_PATH_REQUIRED`  | `{ error: "Code search requires `repoPath`...", code: "REPO_PATH_REQUIRED" }`           |
-| CODE: bad path         | `REPO_PATH_NOT_FOUND` | `{ error: "Repository path not found...", code: "REPO_PATH_NOT_FOUND" }`                |
-| CODE: not indexed      | `REPO_NOT_INDEXED`    | `{ error: "Repo \"X\" has no indexed files...", code: "REPO_NOT_INDEXED" }`             |
-| CODE: files unreadable | `REPO_FILES_MISSING`  | `{ error: "None of the N indexed files could be read...", code: "REPO_FILES_MISSING" }` |
-| CODE: bad regex        | `INVALID_REGEX`       | `{ error: "Invalid regex for code search...", code: "INVALID_REGEX" }`                  |
+| Symbol not found | `SYMBOL_NOT_FOUND` | `{ error: "Symbol \"X\" not found", code: "SYMBOL_NOT_FOUND" }` |
+| Multiple matches | `AMBIGUOUS_SYMBOL` | `{ error: "Ambiguous symbol \"X\"", code: "AMBIGUOUS_SYMBOL", disambiguation: [] }` |
+| File not indexed | `FILE_NOT_INDEXED` | `{ error: "File not indexed...", code: "FILE_NOT_INDEXED" }` |
+| CODE: no repo | `REPO_REQUIRED` | `{ error: "Mode 'code' requires a concrete 'repo'", code: "REPO_REQUIRED" }` |
+| CODE: no path | `REPO_PATH_REQUIRED` | `{ error: "Code search requires `repoPath`...", code: "REPO_PATH_REQUIRED" }` |
+| CODE: bad path | `REPO_PATH_NOT_FOUND` | `{ error: "Repository path not found...", code: "REPO_PATH_NOT_FOUND" }` |
+| CODE: not indexed | `REPO_NOT_INDEXED` | `{ error: "Repo \"X\" has no indexed files...", code: "REPO_NOT_INDEXED" }` |
+| CODE: files unreadable | `REPO_FILES_MISSING` | `{ error: "None of the N indexed files could be read...", code: "REPO_FILES_MISSING" }` |
+| CODE: bad regex | `INVALID_REGEX` | `{ error: "Invalid regex for code search...", code: "INVALID_REGEX" }` |
 
 ### 2.6 Runnable Examples
 
@@ -742,29 +742,29 @@ Results are further refined by **vector similarity blending** within each tier (
 
 ## Known Limitations
 
-| Limitation                              | Detail                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Planned For |
+| Limitation | Detail | Planned For |
 | :-------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------- |
-| **Name-based reference resolution**     | Symbol tracing and relation detection are name-matched only (ADR-002). No type-graph or semantic resolution — two same-name symbols may conflate; LSP-based type resolution remains future work.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | N/A         |
-| **Multi-language parsing**              | 15 languages registered (14 via tree-sitter grammars + a dedicated Markdown visitor with no WASM) + a generic catch-all = **16 configs**, implemented by **15 visitor classes** (TypeScript/TSX/JS/JSX share the TypeScript visitor; Vue, Go, Python, PHP, Rust, Java, Dart, Kotlin, Ruby, Swift, C, C++, Markdown). A generic text visitor covers every other extension (JSON, YAML, CSS, shell, …). `TypeScript/TSX` also covers `.svelte`/`.astro`. **14 of the 16 configs emit reference edges** (all but Markdown + generic — see the [MD-Generic decision](../../../application/modules/codebase-index/specs/edge-markdown-generic.md)).                                                                                                                                                                                       | N/A         |
-| **Reference storage (edges, v21+v23)**  | Reference edges ARE persisted: call-site edges (call/instantiation/import) since migration **v21**; heritage edges (**extends/implements**) + edge targets (`target_file`/`target_symbol_id`) since migration **v23** (Phase 1.1). TRACE lists them with kind + resolved targets. Per-language edge coverage differs (see the feature-guide matrix); resolution is name-based, not a resolved type-graph.                                                                                                                                                                                                                                                                                                                                                                                                                            | N/A         |
-| **Content search = disk grep (CODE)**   | The `CODE` mode greps indexed files **on disk** through a process-shared LRU cache (validity keyed to the `codebase_files` row checksum) — it is **not** an FTS/database content scan. `repoPath` is required and validated; regex mode is ReDoS-guarded; no type resolution.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | N/A         |
-| **Dead-code & hotspots (ARCHITECTURE)** | `deadCode` block covers zero-reference top-level candidates (entry-point-excluded: package.json `bin`/`main`/`exports`/`browser`, shebang, exported public API) and top in-degree hotspots. Candidates exist only for languages with OBSERVED reference rows in the index (reliable emission); others are reported declaration-only. Name aggregation, bounded by `DEAD_CODE_SCAN_LIMIT`.                                                                                                                                                                                                                                                                                                                                                                                                                                            | N/A         |
-| **Polling file watcher (not fs.watch)** | Freshness comes from incremental re-indexes. Indexing is triggered by the `codebase-index` tool (INDEX), the CLI `--index` flag, the startup auto-index (`autoIndexIfStale` — on by default via `CODEBASE_AUTO_INDEX`, 24h TTL via `CODEBASE_AUTO_INDEX_TTL`), or a light **polling watcher** (`ENABLE_FILE_WATCHER`, default on): every `FILE_WATCH_INTERVAL_MS` (default 30s) it sweeps registered repos and triggers `autoIndexIfStale` with a short TTL when due (per-repo re-entry cap `FILE_WATCH_TTL_MS`, default 5 min); change detection is the incremental planner's mtime/checksum short-circuit, so an untouched repo costs a zero-parse run. Hosted by the MCP server process only (the dashboard does not host it). This is **not** `fs.watch` real-time notification — detection latency is up to the sweep interval. | N/A         |
-| **Progress is emitted, not persisted**  | The pipeline emits per-batch progress through the `onProgress` callback (parsing/storing/cleaning stages). `index_status.progress` is **always `null`** — `getIndexStatus` never persists progress (`src/mcp/codebase-index/services/indexing-repository.ts`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | N/A         |
-| **Database growth**                     | Indexing large projects adds to `memory.db` (~10-50MB per 10K files). WAL mode prevents write contention.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | N/A         |
+| **Name-based reference resolution** | Symbol tracing and relation detection are name-matched only (ADR-002). No type-graph or semantic resolution — two same-name symbols may conflate; LSP-based type resolution remains future work. | N/A |
+| **Multi-language parsing** | 15 languages registered (14 via tree-sitter grammars + a dedicated Markdown visitor with no WASM) + a generic catch-all = **16 configs**, implemented by **15 visitor classes** (TypeScript/TSX/JS/JSX share the TypeScript visitor; Vue, Go, Python, PHP, Rust, Java, Dart, Kotlin, Ruby, Swift, C, C++, Markdown). A generic text visitor covers every other extension (JSON, YAML, CSS, shell, …). `TypeScript/TSX` also covers `.svelte`/`.astro`. **14 of the 16 configs emit reference edges** (all but Markdown + generic — see the [MD-Generic decision](../../../application/modules/codebase-index/specs/edge-markdown-generic.md)). | N/A |
+| **Reference storage (edges, v21+v23)** | Reference edges ARE persisted: call-site edges (call/instantiation/import) since migration **v21**; heritage edges (**extends/implements**) + edge targets (`target_file`/`target_symbol_id`) since migration **v23** (Phase 1.1). TRACE lists them with kind + resolved targets. Per-language edge coverage differs (see the feature-guide matrix); resolution is name-based, not a resolved type-graph. | N/A |
+| **Content search = disk grep (CODE)** | The `CODE` mode greps indexed files **on disk** through a process-shared LRU cache (validity keyed to the `codebase_files` row checksum) — it is **not** an FTS/database content scan. `repoPath` is required and validated; regex mode is ReDoS-guarded; no type resolution. | N/A |
+| **Dead-code & hotspots (ARCHITECTURE)** | `deadCode` block covers zero-reference top-level candidates (entry-point-excluded: package.json `bin`/`main`/`exports`/`browser`, shebang, exported public API) and top in-degree hotspots. Candidates exist only for languages with OBSERVED reference rows in the index (reliable emission); others are reported declaration-only. Name aggregation, bounded by `DEAD_CODE_SCAN_LIMIT`. | N/A |
+| **Polling file watcher (not fs.watch)** | Freshness comes from incremental re-indexes. Indexing is triggered by the `codebase-index` tool (INDEX), the CLI `--index` flag, the startup auto-index (`autoIndexIfStale` — on by default via `CODEBASE_AUTO_INDEX`, 24h TTL via `CODEBASE_AUTO_INDEX_TTL`), or a light **polling watcher** (`ENABLE_FILE_WATCHER`, default on): every `FILE_WATCH_INTERVAL_MS` (default 30s) it sweeps registered repos and triggers `autoIndexIfStale` with a short TTL when due (per-repo re-entry cap `FILE_WATCH_TTL_MS`, default 5 min); change detection is the incremental planner's mtime/checksum short-circuit, so an untouched repo costs a zero-parse run. Hosted by the MCP server process only (the dashboard does not host it). This is **not** `fs.watch` real-time notification — detection latency is up to the sweep interval. | N/A |
+| **Progress is emitted, not persisted** | The pipeline emits per-batch progress through the `onProgress` callback (parsing/storing/cleaning stages). `index_status.progress` is **always `null`** — `getIndexStatus` never persists progress (`src/mcp/codebase-index/services/indexing-repository.ts`). | N/A |
+| **Database growth** | Indexing large projects adds to `memory.db` (~10-50MB per 10K files). WAL mode prevents write contention. | N/A |
 
 ---
 
 ## Performance Characteristics
 
-| Tool             | Operation    | Query Complexity                | Index Strategy                                                                                                    |
+| Tool | Operation | Query Complexity | Index Strategy |
 | :--------------- | :----------- | :------------------------------ | :---------------------------------------------------------------------------------------------------------------- |
-| `codebase-index` | INDEX        | O(n) per file; O(1) per skipped | mtime pre-filter (2000ms margin) + checksum confirmation; tree-sitter WASM per file (10s timeout, 10MB file cap). |
-| `codebase-index` | STATUS       | 3 COUNT queries                 | `idx_codebase_files_repo_path`, `idx_cs_repo_name`.                                                               |
-| `codebase-read`  | ARCHITECTURE | 2-3 queries + tree construction | All symbols counted via `GROUP BY`.                                                                               |
-| `codebase-read`  | FILE         | 2 SELECT queries                | `idx_codebase_files_repo_path`, `idx_cs_repo_file`.                                                               |
-| `codebase-read`  | SEARCH       | FTS5 + LIKE + in-memory ranking | FTS5 virtual table; indexes on `name`, `kind`, `file_path`.                                                       |
-| `codebase-read`  | CODE         | Disk grep over indexed files    | LRU-cached file contents (checksum-keyed validity); language filter prunes the file set before reads.             |
-| `codebase-read`  | TRACE        | 1-2 full scans (in-memory)      | No DB-level index needed; operates on fetched symbol array.                                                       |
+| `codebase-index` | INDEX | O(n) per file; O(1) per skipped | mtime pre-filter (2000ms margin) + checksum confirmation; tree-sitter WASM per file (10s timeout, 10MB file cap). |
+| `codebase-index` | STATUS | 3 COUNT queries | `idx_codebase_files_repo_path`, `idx_cs_repo_name`. |
+| `codebase-read` | ARCHITECTURE | 2-3 queries + tree construction | All symbols counted via `GROUP BY`. |
+| `codebase-read` | FILE | 2 SELECT queries | `idx_codebase_files_repo_path`, `idx_cs_repo_file`. |
+| `codebase-read` | SEARCH | FTS5 + LIKE + in-memory ranking | FTS5 virtual table; indexes on `name`, `kind`, `file_path`. |
+| `codebase-read` | CODE | Disk grep over indexed files | LRU-cached file contents (checksum-keyed validity); language filter prunes the file set before reads. |
+| `codebase-read` | TRACE | 1-2 full scans (in-memory) | No DB-level index needed; operates on fetched symbol array. |
 
 All read operations run without blocking writes (WAL mode). For projects up to 20,000 files, typical query times are <100ms for read operations.

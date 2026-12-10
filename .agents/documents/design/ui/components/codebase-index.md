@@ -28,20 +28,20 @@ CodebaseTab.svelte                    ← Main orchestrator for the Codebase tab
 
 ### 2.1 `CodebaseTab.svelte` (Main Orchestrator)
 
-| Property   | Type     | Default | Description                                        |
+| Property | Type | Default | Description |
 | :--------- | :------- | :------ | :------------------------------------------------- |
-| `repoSlug` | `string` | —       | Active repository slug from global sidebar context |
+| `repoSlug` | `string` | — | Active repository slug from global sidebar context |
 
 **State managed** (via `createCodebaseHandler()` composable):
 
-| State          | Type                             | Description                                                       |
+| State | Type | Description |
 | :------------- | :------------------------------- | :---------------------------------------------------------------- |
-| `activeFile`   | `string \| null`                 | Currently selected file path in the tree                          |
-| `activeSymbol` | `string \| null`                 | Currently selected symbol name in detail panel                    |
-| `mainTab`      | `'file' \| 'results' \| 'stats'` | Active sub-tab in the main content area                           |
-| `rightTab`     | `'detail' \| 'callgraph'`        | Active sub-tab in the right panel                                 |
-| `searchQuery`  | `string`                         | Current search query text                                         |
-| `indexState`   | `IndexState`                     | Current index status (Idle/Indexing/Complete/Partial/Stale/Error) |
+| `activeFile` | `string \| null` | Currently selected file path in the tree |
+| `activeSymbol` | `string \| null` | Currently selected symbol name in detail panel |
+| `mainTab` | `'file' \| 'results' \| 'stats'` | Active sub-tab in the main content area |
+| `rightTab` | `'detail' \| 'callgraph'` | Active sub-tab in the right panel |
+| `searchQuery` | `string` | Current search query text |
+| `indexState` | `IndexState` | Current index status (Idle/Indexing/Complete/Partial/Stale/Error) |
 
 **Layout responsibilities:**
 
@@ -55,28 +55,28 @@ CodebaseTab.svelte                    ← Main orchestrator for the Codebase tab
 
 Global symbol search with autocomplete dropdown.
 
-| Prop          | Type      | Default               | Description              |
+| Prop | Type | Default | Description |
 | :------------ | :-------- | :-------------------- | :----------------------- |
-| `placeholder` | `string`  | `'Search symbols...'` | Input placeholder text   |
-| `disabled`    | `boolean` | `false`               | Disabled during indexing |
+| `placeholder` | `string` | `'Search symbols...'` | Input placeholder text |
+| `disabled` | `boolean` | `false` | Disabled during indexing |
 
 **Events dispatched:**
 
-| Event    | Detail                   | Description                                    |
+| Event | Detail | Description |
 | :------- | :----------------------- | :--------------------------------------------- |
-| `search` | `{ query: string }`      | Emitted on Enter or debounce completion        |
+| `search` | `{ query: string }` | Emitted on Enter or debounce completion |
 | `select` | `{ symbol: SymbolInfo }` | Emitted when user selects an autocomplete item |
 
 **States:**
 
-| State      | Visual                           | Behavior                                                      |
+| State | Visual | Behavior |
 | :--------- | :------------------------------- | :------------------------------------------------------------ |
-| Resting    | Input with magnifying glass icon | Placeholder text visible                                      |
-| Typing     | Text in input                    | Dropdown shows up to 10 matching symbols after 200ms debounce |
-| Selected   | Input filled with symbol name    | Emits `select` event; clears input                            |
-| No matches | "No results found" in dropdown   | Dropdown shows empty state message                            |
-| Disabled   | Grayed out with spinner          | Indexing in progress; input not interactive                   |
-| Focused    | Blue ring border                 | Keyboard navigation active (arrow keys + Enter)               |
+| Resting | Input with magnifying glass icon | Placeholder text visible |
+| Typing | Text in input | Dropdown shows up to 10 matching symbols after 200ms debounce |
+| Selected | Input filled with symbol name | Emits `select` event; clears input |
+| No matches | "No results found" in dropdown | Dropdown shows empty state message |
+| Disabled | Grayed out with spinner | Indexing in progress; input not interactive |
+| Focused | Blue ring border | Keyboard navigation active (arrow keys + Enter) |
 
 ---
 
@@ -84,11 +84,11 @@ Global symbol search with autocomplete dropdown.
 
 Index state badge with progress and details.
 
-| Prop        | Type         | Default  | Description                   |
+| Prop | Type | Default | Description |
 | :---------- | :----------- | :------- | :---------------------------- |
-| `state`     | `IndexState` | `'idle'` | Current index state           |
-| `stats`     | `IndexStats` | —        | Index statistics object       |
-| `onReindex` | `() => void` | —        | Callback for re-index trigger |
+| `state` | `IndexState` | `'idle'` | Current index state |
+| `stats` | `IndexStats` | — | Index statistics object |
+| `onReindex` | `() => void` | — | Callback for re-index trigger |
 
 **IndexStats type:**
 
@@ -106,14 +106,14 @@ interface IndexStats {
 
 **States:**
 
-| State    | Icon                | Label         | Extra                            |
+| State | Icon | Label | Extra |
 | :------- | :------------------ | :------------ | :------------------------------- |
-| Idle     | Gray circle         | "Indexed"     | Shows last-indexed time          |
-| Indexing | Blue pulsing circle | "Indexing..." | Progress bar below label         |
-| Complete | Green checkmark     | "Complete"    | Timestamp + file count           |
-| Partial  | Yellow half-circle  | "Partial"     | File count difference            |
-| Stale    | Orange exclamation  | "Stale"       | "Re-index recommended" tooltip   |
-| Error    | Red X               | "Error"       | Error count + "View errors" link |
+| Idle | Gray circle | "Indexed" | Shows last-indexed time |
+| Indexing | Blue pulsing circle | "Indexing..." | Progress bar below label |
+| Complete | Green checkmark | "Complete" | Timestamp + file count |
+| Partial | Yellow half-circle | "Partial" | File count difference |
+| Stale | Orange exclamation | "Stale" | "Re-index recommended" tooltip |
+| Error | Red X | "Error" | Error count + "View errors" link |
 
 **Interaction:** Clicking the badge opens a `DetailTooltip` popover with full stats.
 
@@ -123,30 +123,30 @@ interface IndexStats {
 
 Recursive collapsible file tree for the left sidebar.
 
-| Prop         | Type             | Default | Description                       |
+| Prop | Type | Default | Description |
 | :----------- | :--------------- | :------ | :-------------------------------- |
-| `rootPath`   | `string`         | `'/'`   | Root directory to display in tree |
-| `filter`     | `string`         | `''`    | Client-side filename filter       |
-| `activeFile` | `string \| null` | `null`  | Currently selected file path      |
-| `loading`    | `boolean`        | `false` | Loading state during indexing     |
+| `rootPath` | `string` | `'/'` | Root directory to display in tree |
+| `filter` | `string` | `''` | Client-side filename filter |
+| `activeFile` | `string \| null` | `null` | Currently selected file path |
+| `loading` | `boolean` | `false` | Loading state during indexing |
 
 **Events dispatched:**
 
-| Event    | Detail             | Description                                   |
+| Event | Detail | Description |
 | :------- | :----------------- | :-------------------------------------------- |
-| `select` | `{ path: string }` | User selected a file                          |
+| `select` | `{ path: string }` | User selected a file |
 | `expand` | `{ path: string }` | User expanded a directory (lazy load trigger) |
 
 **States:**
 
-| State        | Visual                    | Behavior                                         |
+| State | Visual | Behavior |
 | :----------- | :------------------------ | :----------------------------------------------- |
-| Resting      | Full tree visible         | Scrollable with directory arrows                 |
-| Filtering    | Non-matching nodes dimmed | Matched nodes highlighted with yellow background |
-| Loading tree | Skeleton placeholders     | 5–8 placeholder lines while initial tree loads   |
-| Empty        | "No files found"          | When filter matches nothing                      |
-| Disabled     | Reduced opacity overlay   | During indexing, tree is non-interactive         |
-| Error        | "Failed to load tree"     | Error message with retry button                  |
+| Resting | Full tree visible | Scrollable with directory arrows |
+| Filtering | Non-matching nodes dimmed | Matched nodes highlighted with yellow background |
+| Loading tree | Skeleton placeholders | 5–8 placeholder lines while initial tree loads |
+| Empty | "No files found" | When filter matches nothing |
+| Disabled | Reduced opacity overlay | During indexing, tree is non-interactive |
+| Error | "Failed to load tree" | Error message with retry button |
 
 **Implementation notes:**
 
@@ -162,11 +162,11 @@ Recursive collapsible file tree for the left sidebar.
 
 Tabular display of symbol search results.
 
-| Prop         | Type           | Default | Description             |
+| Prop | Type | Default | Description |
 | :----------- | :------------- | :------ | :---------------------- |
-| `symbols`    | `SymbolInfo[]` | `[]`    | Array of symbol results |
-| `loading`    | `boolean`      | `false` | Loading state           |
-| `kindFilter` | `string[]`     | `[]`    | Active kind filters     |
+| `symbols` | `SymbolInfo[]` | `[]` | Array of symbol results |
+| `loading` | `boolean` | `false` | Loading state |
+| `kindFilter` | `string[]` | `[]` | Active kind filters |
 
 **SymbolInfo type:**
 
@@ -184,29 +184,29 @@ interface SymbolInfo {
 
 **Events dispatched:**
 
-| Event        | Detail                   | Description         |
+| Event | Detail | Description |
 | :----------- | :----------------------- | :------------------ |
-| `select`     | `{ symbol: SymbolInfo }` | User clicked a row  |
-| `kindFilter` | `{ kinds: string[] }`    | Kind filter changed |
+| `select` | `{ symbol: SymbolInfo }` | User clicked a row |
+| `kindFilter` | `{ kinds: string[] }` | Kind filter changed |
 
 **States:**
 
-| State    | Visual                        | Behavior                            |
+| State | Visual | Behavior |
 | :------- | :---------------------------- | :---------------------------------- |
-| Resting  | Table with sortable columns   | Name, Kind, File, Line columns      |
-| Loading  | Skeleton rows (5 rows)        | Animated placeholder while fetching |
-| Empty    | "No symbols found"            | Centered message with illustration  |
-| Filtered | Active kind pills above table | Results filtered by selected kinds  |
-| Error    | "Search failed"               | Error message with retry            |
+| Resting | Table with sortable columns | Name, Kind, File, Line columns |
+| Loading | Skeleton rows (5 rows) | Animated placeholder while fetching |
+| Empty | "No symbols found" | Centered message with illustration |
+| Filtered | Active kind pills above table | Results filtered by selected kinds |
+| Error | "Search failed" | Error message with retry |
 
 **Columns:**
 
-| Column | Width | Sortable | Description                       |
+| Column | Width | Sortable | Description |
 | :----- | :---- | :------- | :-------------------------------- |
-| Name   | 30%   | Yes      | Symbol name with kind icon prefix |
-| Kind   | 15%   | Yes      | Badge (function, class, etc.)     |
-| File   | 40%   | Yes      | File path relative to repo root   |
-| Line   | 15%   | Yes      | Line number right-aligned         |
+| Name | 30% | Yes | Symbol name with kind icon prefix |
+| Kind | 15% | Yes | Badge (function, class, etc.) |
+| File | 40% | Yes | File path relative to repo root |
+| Line | 15% | Yes | Line number right-aligned |
 
 ---
 
@@ -214,12 +214,12 @@ interface SymbolInfo {
 
 Detailed view of a single symbol in the right panel.
 
-| Prop      | Type                 | Default | Description              |
+| Prop | Type | Default | Description |
 | :-------- | :------------------- | :------ | :----------------------- |
-| `symbol`  | `SymbolInfo \| null` | `null`  | The symbol to display    |
-| `callers` | `CallRef[]`          | `[]`    | Incoming call references |
-| `callees` | `CallRef[]`          | `[]`    | Outgoing call references |
-| `loading` | `boolean`            | `false` | Loading state            |
+| `symbol` | `SymbolInfo \| null` | `null` | The symbol to display |
+| `callers` | `CallRef[]` | `[]` | Incoming call references |
+| `callees` | `CallRef[]` | `[]` | Outgoing call references |
+| `loading` | `boolean` | `false` | Loading state |
 
 **CallRef type:**
 
@@ -234,21 +234,21 @@ interface CallRef {
 
 **Events dispatched:**
 
-| Event      | Detail                           | Description                      |
+| Event | Detail | Description |
 | :--------- | :------------------------------- | :------------------------------- |
-| `navigate` | `{ symbolName: string }`         | Navigate to caller/callee symbol |
-| `openFile` | `{ file: string; line: number }` | Open file at specific line       |
+| `navigate` | `{ symbolName: string }` | Navigate to caller/callee symbol |
+| `openFile` | `{ file: string; line: number }` | Open file at specific line |
 
 **States:**
 
-| State             | Visual                          | Behavior                            |
+| State | Visual | Behavior |
 | :---------------- | :------------------------------ | :---------------------------------- |
-| Resting           | Full detail panel               | All sections visible                |
-| Loading           | Skeleton card                   | Animated placeholder while fetching |
-| Empty (no symbol) | "Select a symbol"               | Prompt to click a symbol            |
-| No callers        | "No callers found"              | Subdued text in Callers section     |
-| No callees        | "No callees found"              | Subdued text in Callees section     |
-| Error             | "Failed to load symbol details" | Error with retry                    |
+| Resting | Full detail panel | All sections visible |
+| Loading | Skeleton card | Animated placeholder while fetching |
+| Empty (no symbol) | "Select a symbol" | Prompt to click a symbol |
+| No callers | "No callers found" | Subdued text in Callers section |
+| No callees | "No callees found" | Subdued text in Callees section |
+| Error | "Failed to load symbol details" | Error with retry |
 
 **Sections:**
 
@@ -265,28 +265,28 @@ interface CallRef {
 
 Renders a simple DAG of symbol call relationships using Mermaid.
 
-| Prop         | Type                               | Default  | Description              |
+| Prop | Type | Default | Description |
 | :----------- | :--------------------------------- | :------- | :----------------------- |
-| `symbolName` | `string`                           | —        | Center node of the graph |
-| `callers`    | `CallRef[]`                        | `[]`     | Incoming edges           |
-| `callees`    | `CallRef[]`                        | `[]`     | Outgoing edges           |
-| `loading`    | `boolean`                          | `false`  | Loading state            |
-| `direction`  | `'callers' \| 'callees' \| 'both'` | `'both'` | Which edges to show      |
+| `symbolName` | `string` | — | Center node of the graph |
+| `callers` | `CallRef[]` | `[]` | Incoming edges |
+| `callees` | `CallRef[]` | `[]` | Outgoing edges |
+| `loading` | `boolean` | `false` | Loading state |
+| `direction` | `'callers' \| 'callees' \| 'both'` | `'both'` | Which edges to show |
 
 **Events dispatched:**
 
-| Event      | Detail                   | Description                    |
+| Event | Detail | Description |
 | :--------- | :----------------------- | :----------------------------- |
 | `navigate` | `{ symbolName: string }` | Navigate to a connected symbol |
 
 **States:**
 
-| State            | Visual                      | Behavior                               |
+| State | Visual | Behavior |
 | :--------------- | :-------------------------- | :------------------------------------- |
-| Resting          | Mermaid flowchart centered  | Graph rendered in scrollable container |
-| Loading          | Pulsing placeholder         | While graph data is fetched            |
-| Empty (no edges) | "No call relationships"     | Message + icon                         |
-| Error            | "Failed to load call graph" | Error with retry                       |
+| Resting | Mermaid flowchart centered | Graph rendered in scrollable container |
+| Loading | Pulsing placeholder | While graph data is fetched |
+| Empty (no edges) | "No call relationships" | Message + icon |
+| Error | "Failed to load call graph" | Error with retry |
 
 **Implementation notes:**
 
@@ -303,24 +303,24 @@ Renders a simple DAG of symbol call relationships using Mermaid.
 
 Syntax-highlighted file content viewer for the main content area.
 
-| Prop            | Type             | Default | Description                      |
+| Prop | Type | Default | Description |
 | :-------------- | :--------------- | :------ | :------------------------------- |
-| `filePath`      | `string \| null` | `null`  | Path of the file to display      |
-| `content`       | `string \| null` | `null`  | Raw file content                 |
-| `language`      | `string \| null` | `null`  | Language for syntax highlighting |
-| `highlightLine` | `number \| null` | `null`  | Line to scroll to and highlight  |
-| `loading`       | `boolean`        | `false` | Loading state                    |
+| `filePath` | `string \| null` | `null` | Path of the file to display |
+| `content` | `string \| null` | `null` | Raw file content |
+| `language` | `string \| null` | `null` | Language for syntax highlighting |
+| `highlightLine` | `number \| null` | `null` | Line to scroll to and highlight |
+| `loading` | `boolean` | `false` | Loading state |
 
 **States:**
 
-| State                    | Visual                          | Behavior                                                     |
+| State | Visual | Behavior |
 | :----------------------- | :------------------------------ | :----------------------------------------------------------- |
-| Resting                  | Code with line numbers          | Monospace rendering with syntax highlighting                 |
-| Loading                  | Skeleton lines (20 lines)       | Animated placeholder                                         |
-| Empty (no file)          | "Select a file"                 | Centered prompt with sidebar visual hint                     |
+| Resting | Code with line numbers | Monospace rendering with syntax highlighting |
+| Loading | Skeleton lines (20 lines) | Animated placeholder |
+| Empty (no file) | "Select a file" | Centered prompt with sidebar visual hint |
 | Large file (>5000 lines) | Warning banner + truncated view | "File is large, showing first 5000 lines" with expand button |
-| Error                    | "Failed to load file"           | Error message with retry                                     |
-| Binary file              | "Cannot display binary file"    | Warning with download option                                 |
+| Error | "Failed to load file" | Error message with retry |
+| Binary file | "Cannot display binary file" | Warning with download option |
 
 **Status bar** (bottom of viewer):
 
@@ -335,10 +335,10 @@ Syntax-highlighted file content viewer for the main content area.
 
 Statistics dashboard for the codebase index (Stats sub-tab).
 
-| Prop      | Type                 | Default | Description      |
+| Prop | Type | Default | Description |
 | :-------- | :------------------- | :------ | :--------------- |
-| `stats`   | `IndexStats \| null` | `null`  | Index statistics |
-| `loading` | `boolean`            | `false` | Loading state    |
+| `stats` | `IndexStats \| null` | `null` | Index statistics |
+| `loading` | `boolean` | `false` | Loading state |
 
 **Sections:**
 
@@ -401,29 +401,29 @@ interface CodebaseHandler {
 
 New Express routes needed under `/api/codebase`:
 
-| Method | Route                                      | Description                                        |
+| Method | Route | Description |
 | :----- | :----------------------------------------- | :------------------------------------------------- |
-| `GET`  | `/api/codebase/:repo/status`               | Get index state and stats                          |
-| `POST` | `/api/codebase/:repo/index`                | Trigger re-index                                   |
-| `GET`  | `/api/codebase/:repo/tree`                 | Get file tree (supports `?path=` for lazy load)    |
-| `GET`  | `/api/codebase/:repo/file`                 | Get file content (`?path=` required)               |
-| `GET`  | `/api/codebase/:repo/search`               | Search symbols (`?q=` required, `?kind=` optional) |
-| `GET`  | `/api/codebase/:repo/symbol/:name`         | Get symbol details                                 |
-| `GET`  | `/api/codebase/:repo/symbol/:name/callers` | Get caller references                              |
-| `GET`  | `/api/codebase/:repo/symbol/:name/callees` | Get callee references                              |
-| `GET`  | `/api/codebase/:repo/stats`                | Get index statistics                               |
+| `GET` | `/api/codebase/:repo/status` | Get index state and stats |
+| `POST` | `/api/codebase/:repo/index` | Trigger re-index |
+| `GET` | `/api/codebase/:repo/tree` | Get file tree (supports `?path=` for lazy load) |
+| `GET` | `/api/codebase/:repo/file` | Get file content (`?path=` required) |
+| `GET` | `/api/codebase/:repo/search` | Search symbols (`?q=` required, `?kind=` optional) |
+| `GET` | `/api/codebase/:repo/symbol/:name` | Get symbol details |
+| `GET` | `/api/codebase/:repo/symbol/:name/callers` | Get caller references |
+| `GET` | `/api/codebase/:repo/symbol/:name/callees` | Get callee references |
+| `GET` | `/api/codebase/:repo/stats` | Get index statistics |
 
 ---
 
 ## 5. Component States Matrix
 
-| Component    | Resting | Loading | Empty | Error | Disabled | Filtered |
+| Component | Resting | Loading | Empty | Error | Disabled | Filtered |
 | :----------- | :------ | :------ | :---- | :---- | :------- | :------- |
-| SearchBar    | ✅      | ✅      | ✅    | —     | ✅       | —        |
-| IndexStatus  | ✅      | ✅      | —     | ✅    | —        | —        |
-| FileTree     | ✅      | ✅      | ✅    | ✅    | ✅       | ✅       |
-| SymbolList   | ✅      | ✅      | ✅    | ✅    | —        | ✅       |
-| SymbolDetail | ✅      | ✅      | ✅    | ✅    | —        | —        |
-| CallGraph    | ✅      | ✅      | ✅    | ✅    | —        | —        |
-| FileViewer   | ✅      | ✅      | ✅    | ✅    | —        | —        |
-| IndexStats   | ✅      | ✅      | ✅    | ✅    | —        | —        |
+| SearchBar | ✅ | ✅ | ✅ | — | ✅ | — |
+| IndexStatus | ✅ | ✅ | — | ✅ | — | — |
+| FileTree | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| SymbolList | ✅ | ✅ | ✅ | ✅ | — | ✅ |
+| SymbolDetail | ✅ | ✅ | ✅ | ✅ | — | — |
+| CallGraph | ✅ | ✅ | ✅ | ✅ | — | — |
+| FileViewer | ✅ | ✅ | ✅ | ✅ | — | — |
+| IndexStats | ✅ | ✅ | ✅ | ✅ | — | — |

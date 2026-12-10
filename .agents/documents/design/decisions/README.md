@@ -6,10 +6,10 @@ This folder is the **single source of truth for ADRs** — it holds both draft-s
 
 Canonical ADRs previously lived in `_archive/decisions/` (now merged here) and the top-level `decisions/` folder. All 13 canonical docs (`ADR-001`–`ADR-012` + `SPEC-001`) now live alongside the 2 design drafts in this folder.
 
-| Subset                     | Purpose                                                                                                  | Lifecycle                       | Numbering                                     |
+| Subset | Purpose | Lifecycle | Numbering |
 | :------------------------- | :------------------------------------------------------------------------------------------------------- | :------------------------------ | :-------------------------------------------- |
-| `adr-00N-*` (lowercase)    | Draft ADRs tied to a design iteration. Allowed to be superseded or withdrawn without a migration record. | Draft → adopted or withdrawn    | `adr-00N-*` (lowercase, hyphenated)           |
-| `ADR-00N-*` / `SPEC-00N-*` | Canonical, adopted ADRs and cross-cutting specs. Source of truth for implemented constraints.            | Proposed → Adopted → Superseded | `ADR-00N-*` / `SPEC-00N-*` (uppercase prefix) |
+| `adr-00N-*` (lowercase) | Draft ADRs tied to a design iteration. Allowed to be superseded or withdrawn without a migration record. | Draft → adopted or withdrawn | `adr-00N-*` (lowercase, hyphenated) |
+| `ADR-00N-*` / `SPEC-00N-*` | Canonical, adopted ADRs and cross-cutting specs. Source of truth for implemented constraints. | Proposed → Adopted → Superseded | `ADR-00N-*` / `SPEC-00N-*` (uppercase prefix) |
 
 `design/decisions/` (this folder) now fulfils both roles. The split is by **naming convention**, not by directory — this avoids cross-tree `_archive` references.
 

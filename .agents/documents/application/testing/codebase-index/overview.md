@@ -14,22 +14,22 @@ Testing focuses on parse correctness, language detection, cache bounds, stalenes
 
 ## Risk Register
 
-| Risk                       | Likelihood | Impact   | Mitigation in tests                                      |
+| Risk | Likelihood | Impact | Mitigation in tests |
 | :------------------------- | :--------- | :------- | :------------------------------------------------------- |
-| WASM missing, scan crashes | Medium     | High     | Precondition: `copy-grammar-wasm.sh`; CBS-S-09 staleness |
-| Per-file parse hang        | Low        | High     | `PARSE_TIMEOUT_MS=10000` guard; CBS-S-14 ReDoS path      |
-| Stale index served         | Medium     | Medium   | Status mode `stale` flag; CBS-S-07 vs CBS-S-09           |
-| Cache bound bypass         | Low        | Medium   | CBS-S-11 `MAX_REGEX_LENGTH=200`; caps table              |
-| Path traversal read        | Low        | Critical | CBS-S-13 traversal blocked within `repoPath`             |
+| WASM missing, scan crashes | Medium | High | Precondition: `copy-grammar-wasm.sh`; CBS-S-09 staleness |
+| Per-file parse hang | Low | High | `PARSE_TIMEOUT_MS=10000` guard; CBS-S-14 ReDoS path |
+| Stale index served | Medium | Medium | Status mode `stale` flag; CBS-S-07 vs CBS-S-09 |
+| Cache bound bypass | Low | Medium | CBS-S-11 `MAX_REGEX_LENGTH=200`; caps table |
+| Path traversal read | Low | Critical | CBS-S-13 traversal blocked within `repoPath` |
 
 ## Pyramid
 
-| Layer       | Marker                  | Focus                                                                                                                                       | Example                                                         | Share |
+| Layer | Marker | Focus | Example | Share |
 | :---------- | :---------------------- | :------------------------------------------------------------------------------------------------------------------------------------------ | :-------------------------------------------------------------- | :---- |
-| Unit        | `*.test.ts`             | Query-tag extraction (`src/mcp/utils/query-tags.ts`), glob filtering, pagination helper, timeout guard, `depth` validation                  | `src/mcp/tests/utils/query-tags.test.ts`                        | 60%   |
-| Integration | `*.integration.test.ts` | `codebase-index(repoPath+repo)` scan → `codebase-read{query, name, filePath, content}` plus architecture and status via `createTestStore()` | `src/mcp/tests/codebase-index/mcp-tools.integration.test.ts`    | 28%   |
-| E2E         | `*.e2e.test.ts`         | Full repository scan → trace symbol across files → grep content → architecture `depth` traversal                                            | Multi-file trace plus content-grep plus architecture end-to-end | 8%    |
-| Perf        | `*.perf.test.ts`        | Parse concurrency (`CODEBASE_INDEX_WORKERS=4`), cache bytes and files caps, `CODE_GRAPH_MAX_EDGES=400`                                      | Worker slot plus `CODE_SEARCH_CACHE` eviction timing            | 4%    |
+| Unit | `*.test.ts` | Query-tag extraction (`src/mcp/utils/query-tags.ts`), glob filtering, pagination helper, timeout guard, `depth` validation | `src/mcp/tests/utils/query-tags.test.ts` | 60% |
+| Integration | `*.integration.test.ts` | `codebase-index(repoPath+repo)` scan → `codebase-read{query, name, filePath, content}` plus architecture and status via `createTestStore()` | `src/mcp/tests/codebase-index/mcp-tools.integration.test.ts` | 28% |
+| E2E | `*.e2e.test.ts` | Full repository scan → trace symbol across files → grep content → architecture `depth` traversal | Multi-file trace plus content-grep plus architecture end-to-end | 8% |
+| Perf | `*.perf.test.ts` | Parse concurrency (`CODEBASE_INDEX_WORKERS=4`), cache bytes and files caps, `CODE_GRAPH_MAX_EDGES=400` | Worker slot plus `CODE_SEARCH_CACHE` eviction timing | 4% |
 
 Perf asserts eviction and truncation correctness and bounded timing, not exact milliseconds. End-to-end sets `vi.setConfig({ testTimeout: 90_000 })` for full-toolchain flows. Ratio target weights unit coverage for cache bounds and guard logic with a thin but mandatory scan-plus-mode integration layer.
 

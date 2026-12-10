@@ -7,10 +7,10 @@
 
 Both remaining non-emitting visitors are **declarations-only** and MUST NOT emit reference edges:
 
-| Visitor              | Location                                            | `extractReferences`                   | Reference edges |
+| Visitor | Location | `extractReferences` | Reference edges |
 | :------------------- | :-------------------------------------------------- | :------------------------------------ | :-------------- |
-| `MarkdownVisitor`    | `src/mcp/codebase-index/parser/markdown-visitor.ts` | **absent** (optional chaining → `[]`) | **NO**          |
-| `GenericTextVisitor` | `src/mcp/codebase-index/parser/generic-visitor.ts`  | **absent** (optional chaining → `[]`) | **NO**          |
+| `MarkdownVisitor` | `src/mcp/codebase-index/parser/markdown-visitor.ts` | **absent** (optional chaining → `[]`) | **NO** |
+| `GenericTextVisitor` | `src/mcp/codebase-index/parser/generic-visitor.ts` | **absent** (optional chaining → `[]`) | **NO** |
 
 Default NO-OP chosen per spec; no code change.
 

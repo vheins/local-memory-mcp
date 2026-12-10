@@ -110,46 +110,46 @@ Context map notes: BC1/BC2/BC3 share the same SQLite DB but enforce `owner/repo`
 
 ## 5. Commands → Events → Aggregates
 
-| Command (blue)                        | Domain Event (orange)                  | Aggregate (yellow)    | Trigger                                   |
+| Command (blue) | Domain Event (orange) | Aggregate (yellow) | Trigger |
 | :------------------------------------ | :------------------------------------- | :-------------------- | :---------------------------------------- |
-| `memory-write` (create)               | `MemoryCreated`                        | Memory                | Agent stores knowledge                    |
-| `memory-write` (supersedes)           | `MemorySuperseded` + `MemoryCreated`   | Memory                | Versioning                                |
-| `memory-write` (acknowledge)          | `MemoryAcknowledged`                   | Memory                | Agent marks used/irrelevant/contradictory |
-| `memory-delete`                       | `MemoryArchived`                       | Memory                | Soft-delete                               |
-| `task-write` (create)                 | `TaskCreated`                          | Task                  | Agent registers work                      |
-| `claim-manage` (claim)                | `TaskClaimed`                          | Claim                 | Agent takes ownership                     |
-| `task-write` (status=in_progress)     | `TaskInProgress`                       | Task                  | Gradual promotion enforced                |
-| `task-write` (status=completed)       | `TaskCompleted` + `TaskArchiveCreated` | Task → Memory         | Auto-archive invariant                    |
-| `handoff-write`                       | `HandoffCreated`                       | Handoff               | Agent leaves unfinished work              |
-| `standard-write`                      | `StandardCreated/Updated`              | Standard              | Agent persists rule                       |
-| `codebase-index` (repoPath+repo)      | `CodebaseIndexed`                      | CodebaseIndex         | Tree-sitter scan                          |
-| `codebase-read` (query/name/filePath) | `CodebaseQueried`                      | CodebaseIndex         | Search/trace/file/architecture            |
-| `repo-summarize`                      | `RepoSummarized`                       | Memory (task_archive) | Session signals archived                  |
+| `memory-write` (create) | `MemoryCreated` | Memory | Agent stores knowledge |
+| `memory-write` (supersedes) | `MemorySuperseded` + `MemoryCreated` | Memory | Versioning |
+| `memory-write` (acknowledge) | `MemoryAcknowledged` | Memory | Agent marks used/irrelevant/contradictory |
+| `memory-delete` | `MemoryArchived` | Memory | Soft-delete |
+| `task-write` (create) | `TaskCreated` | Task | Agent registers work |
+| `claim-manage` (claim) | `TaskClaimed` | Claim | Agent takes ownership |
+| `task-write` (status=in_progress) | `TaskInProgress` | Task | Gradual promotion enforced |
+| `task-write` (status=completed) | `TaskCompleted` + `TaskArchiveCreated` | Task → Memory | Auto-archive invariant |
+| `handoff-write` | `HandoffCreated` | Handoff | Agent leaves unfinished work |
+| `standard-write` | `StandardCreated/Updated` | Standard | Agent persists rule |
+| `codebase-index` (repoPath+repo) | `CodebaseIndexed` | CodebaseIndex | Tree-sitter scan |
+| `codebase-read` (query/name/filePath) | `CodebaseQueried` | CodebaseIndex | Search/trace/file/architecture |
+| `repo-summarize` | `RepoSummarized` | Memory (task_archive) | Session signals archived |
 
 Policy events (purple): `EmbeddingRequested`, `EmbeddingCompleted`, `ConflictDetected`, `MemoryDecayed`, `ClaimReleased`, `HandoffExpired`, `Reindexed`.
 
 ## 6. Aggregate Inventory
 
-| Aggregate          | Root Entity                                              | Key Invariants                                                                                                                            | Bounded Context    |
+| Aggregate | Root Entity | Key Invariants | Bounded Context |
 | :----------------- | :------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------- | :----------------- |
-| **Memory**         | `memories` (UUID PK, FTS5)                               | supersedes chains archived; conflict >0.85 flagged; decay 7d / rate 0.5; scope `owner/repo` unless `is_global`                            | Memory & Knowledge |
-| **Task**           | `tasks` (UUID + task_code)                               | 6-state FSM; `backlog/pending/blocked` → `in_progress` → `completed` only (gradual promotion); `est_tokens` required on complete          | Coordination       |
-| **Standard**       | `standards` (UUID)                                       | `active/deprecated/superseded`; scope `owner/repo/folder/language/stack`; query via `standard-read` hybrid                                | Standards          |
-| **Handoff/Claim**  | `handoffs` + `claims` (task_id unique)                   | Handoff `pending/accepted/rejected/expired` with TTL; Claim one-per-task; complete auto-releases claim + expires handoff                  | Coordination       |
-| **CodebaseIndex**  | `codebase_*` (inside same DB)                            | Tree-sitter WASM parse; `CODEBASE_REPOS_DIR` dashboard-only; MCP indexes CWD; `INDEX_STALENESS_TTL_MS=30s`                                | Code Intelligence  |
+| **Memory** | `memories` (UUID PK, FTS5) | supersedes chains archived; conflict >0.85 flagged; decay 7d / rate 0.5; scope `owner/repo` unless `is_global` | Memory & Knowledge |
+| **Task** | `tasks` (UUID + task_code) | 6-state FSM; `backlog/pending/blocked` → `in_progress` → `completed` only (gradual promotion); `est_tokens` required on complete | Coordination |
+| **Standard** | `standards` (UUID) | `active/deprecated/superseded`; scope `owner/repo/folder/language/stack`; query via `standard-read` hybrid | Standards |
+| **Handoff/Claim** | `handoffs` + `claims` (task_id unique) | Handoff `pending/accepted/rejected/expired` with TTL; Claim one-per-task; complete auto-releases claim + expires handoff | Coordination |
+| **CodebaseIndex** | `codebase_*` (inside same DB) | Tree-sitter WASM parse; `CODEBASE_REPOS_DIR` dashboard-only; MCP indexes CWD; `INDEX_STALENESS_TTL_MS=30s` | Code Intelligence |
 | **KnowledgeGraph** | `entities` + `relations` (composite PK) + `observations` | FK cascade on entity delete; `confidence` first-write-wins (1.0 manual / 0.9 codebase / 0.8 semantic / 0.55 auto); `kg_degrees` v22 cache | Memory & Knowledge |
 
 ## 7. Hotspots & Risks (Red Stickies)
 
-| #   | Hotspot                        | Risk                                                                    | Mitigation                                                                                      |
+| # | Hotspot | Risk | Mitigation |
 | :-- | :----------------------------- | :---------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------- |
-| H1  | Embedding offload window       | Semantic search stale <1s after write → agent re-reads miss             | Document searchability window; `MCP_RUNTIME_PROFILE=minimal` fallback is lexical-only by design |
-| H2  | Confidence first-write-wins    | `INSERT OR IGNORE` keeps 0.55 auto edge when later manual edge collides | Documented gap in `domain.md` §9; per-edge recomputation deferred                               |
-| H3  | Scope isolation leak           | Dashboard repo-only view merges owners (ADR-008); embed uses `owner=""` | Dashboard renders owner badge; MCP tools require explicit `owner/repo`                          |
-| H4  | `CODEBASE_REPOS_DIR` confusion | Server ignores it — dashboard-only                                      | Env table in `AGENTS.md` + manifest annotation                                                  |
-| H5  | FTS5 prefix only               | No mid-word substring (trigram deferred)                                | Document `unicode61` + `*` semantics in AGENTS.md                                               |
-| H6  | WriteLock contention           | Concurrent mutations across processes                                   | `WriteLock` cooperative lock on all mutation tools                                              |
-| H7  | Coverage floor                 | `test --coverage` exits 1 by design (below 70/70/70/60)                 | CI non-blocking until TST-013 (S03); S04 closes gap                                             |
+| H1 | Embedding offload window | Semantic search stale <1s after write → agent re-reads miss | Document searchability window; `MCP_RUNTIME_PROFILE=minimal` fallback is lexical-only by design |
+| H2 | Confidence first-write-wins | `INSERT OR IGNORE` keeps 0.55 auto edge when later manual edge collides | Documented gap in `domain.md` §9; per-edge recomputation deferred |
+| H3 | Scope isolation leak | Dashboard repo-only view merges owners (ADR-008); embed uses `owner=""` | Dashboard renders owner badge; MCP tools require explicit `owner/repo` |
+| H4 | `CODEBASE_REPOS_DIR` confusion | Server ignores it — dashboard-only | Env table in `AGENTS.md` + manifest annotation |
+| H5 | FTS5 prefix only | No mid-word substring (trigram deferred) | Document `unicode61` + `*` semantics in AGENTS.md |
+| H6 | WriteLock contention | Concurrent mutations across processes | `WriteLock` cooperative lock on all mutation tools |
+| H7 | Coverage floor | `test --coverage` exits 1 by design (below 70/70/70/60) | CI non-blocking until TST-013 (S03); S04 closes gap |
 
 ## 8. Links
 

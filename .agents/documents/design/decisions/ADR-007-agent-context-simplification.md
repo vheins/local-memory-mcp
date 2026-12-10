@@ -29,11 +29,11 @@ The Agent Context domain currently has **3 tools**:
 
 ### Changes
 
-| Old Tool            | Fate       | New Way                                                                |
+| Old Tool | Fate | New Way |
 | ------------------- | ---------- | ---------------------------------------------------------------------- |
-| `agent-context`     | ✅ Kept    | Standalone read aggregation                                            |
-| `decision-log`      | ❌ Removed | `memory-write({ type: "decision", context, rationale, alternatives })` |
-| `session-summarize` | ❌ Removed | `memory-write({ type: "task_archive", key_decisions, next_steps })`    |
+| `agent-context` | ✅ Kept | Standalone read aggregation |
+| `decision-log` | ❌ Removed | `memory-write({ type: "decision", context, rationale, alternatives })` |
+| `session-summarize` | ❌ Removed | `memory-write({ type: "task_archive", key_decisions, next_steps })` |
 
 ### Additional Fields in memory-write
 

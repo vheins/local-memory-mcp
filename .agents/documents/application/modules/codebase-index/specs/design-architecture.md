@@ -241,14 +241,14 @@ Load Order:
 
 ### 4.2 Language Support Matrix
 
-| Phase     | Language   | Grammar Package                                | Include Patterns                  |
+| Phase | Language | Grammar Package | Include Patterns |
 | :-------- | :--------- | :--------------------------------------------- | :-------------------------------- |
-| MVP       | TypeScript | `@tree-sitter-grammars/tree-sitter-typescript` | `*.ts`, `*.tsx`                   |
-| MVP       | JavaScript | Same package (shared grammar)                  | `*.js`, `*.jsx`, `*.mjs`, `*.cjs` |
-| Phase 1.2 | Python     | `tree-sitter-python`                           | `*.py`, `*.pyi`                   |
-| Phase 1.2 | Rust       | `tree-sitter-rust`                             | `*.rs`                            |
-| Phase 1.2 | Go         | `tree-sitter-go`                               | `*.go`                            |
-| Phase 1.2 | PHP        | `tree-sitter-php`                              | `*.php`                           |
+| MVP | TypeScript | `@tree-sitter-grammars/tree-sitter-typescript` | `*.ts`, `*.tsx` |
+| MVP | JavaScript | Same package (shared grammar) | `*.js`, `*.jsx`, `*.mjs`, `*.cjs` |
+| Phase 1.2 | Python | `tree-sitter-python` | `*.py`, `*.pyi` |
+| Phase 1.2 | Rust | `tree-sitter-rust` | `*.rs` |
+| Phase 1.2 | Go | `tree-sitter-go` | `*.go` |
+| Phase 1.2 | PHP | `tree-sitter-php` | `*.php` |
 
 ## 5. Integration Points
 
@@ -336,30 +336,30 @@ Pass 3: [DEAD CODE / HOTSPOT ANALYSIS]
 
 ## 8. Error Handling Strategy
 
-| Scenario                  | Behavior                                                        |
+| Scenario | Behavior |
 | :------------------------ | :-------------------------------------------------------------- |
-| File parse error          | Log warning, store partial symbols, record error in file record |
-| File too large            | Skip file, record as `skipped` with reason                      |
-| Binary file detected      | Skip silently                                                   |
-| tree-sitter Init failure  | Fail entire index operation, return error                       |
-| SQLite write failure      | Rollback transaction, return error                              |
-| Concurrent index request  | Return "already indexing" status, provide progress              |
-| Empty project (no files)  | Complete with zero files indexed                                |
-| Permission denied on file | Skip file, record as `skipped` with reason                      |
-| Symlink cycle detected    | Skip symlink, log warning                                       |
-| Language not supported    | Skip file, record as `skipped` with reason                      |
-| Index interrupted (crash) | On next start, detect incomplete index, re-index from scratch   |
+| File parse error | Log warning, store partial symbols, record error in file record |
+| File too large | Skip file, record as `skipped` with reason |
+| Binary file detected | Skip silently |
+| tree-sitter Init failure | Fail entire index operation, return error |
+| SQLite write failure | Rollback transaction, return error |
+| Concurrent index request | Return "already indexing" status, provide progress |
+| Empty project (no files) | Complete with zero files indexed |
+| Permission denied on file | Skip file, record as `skipped` with reason |
+| Symlink cycle detected | Skip symlink, log warning |
+| Language not supported | Skip file, record as `skipped` with reason |
+| Index interrupted (crash) | On next start, detect incomplete index, re-index from scratch |
 
 ## 9. Performance Targets
 
-| Metric                     | Target              | Condition                   |
+| Metric | Target | Condition |
 | :------------------------- | :------------------ | :-------------------------- |
-| Cold index (<10K files)    | < 60 seconds        | Full re-index               |
-| Incremental index          | < 10 seconds        | <100 files changed          |
-| `search_symbols` latency   | < 100ms             | Indexed, results <500       |
-| `get_file_symbols` latency | < 50ms              | Single file                 |
-| Storage overhead           | < 50MB for 100K LOC | Symbols + relations + files |
-| Memory usage during index  | < 2GB peak          | Large project (<50K files)  |
+| Cold index (<10K files) | < 60 seconds | Full re-index |
+| Incremental index | < 10 seconds | <100 files changed |
+| `search_symbols` latency | < 100ms | Indexed, results <500 |
+| `get_file_symbols` latency | < 50ms | Single file |
+| Storage overhead | < 50MB for 100K LOC | Symbols + relations + files |
+| Memory usage during index | < 2GB peak | Large project (<50K files) |
 
 ## 10. Directory Structure
 

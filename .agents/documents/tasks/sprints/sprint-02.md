@@ -12,15 +12,15 @@
 
 ## Deliverables
 
-| #   | Artifact                                          | Scope                                                                        | Canonical link                                                                   |
+| # | Artifact | Scope | Canonical link |
 | :-- | :------------------------------------------------ | :--------------------------------------------------------------------------- | :------------------------------------------------------------------------------- |
-| 1   | `application/api/*` — per-module API specs        | 7 modules (memory/tasks/standards/handoffs/codebase-index/dashboard/context) | [`../../application/api/README.md`](../../application/api/README.md)             |
-| 2   | `application/modules/*` — per-module feature docs | Features, stories, test specs, output paths, archetype                       | [`../../application/modules/manifest.md`](../../application/modules/manifest.md) |
-| 3   | `application/testing/*` — test strategy bridges   | Unit/integration/e2e/perf catalog                                            | [`../../testing.md`](../../testing.md)                                           |
-| 4   | Link repair + catalog enrichment                  | Grep inventory of stale refs + orphan cleanup                                | [`manifest.md`](manifest.md) · [`../backlog.md`](../backlog.md) P-05             |
-| 5   | `design/domain/event-storming.md`                 | Timeline + sequenceDiagram + BC flowchart + hotspots                         | [`../../design/domain/event-storming.md`](../../design/domain/event-storming.md) |
-| 6   | `application/modules/manifest.md` enrichment      | 7-row B-Rules table (Feature/Stories/API/Test/Output/Archetype)              | [`../../application/modules/manifest.md`](../../application/modules/manifest.md) |
-| 7   | `tasks/{roadmap,sprints/manifest}` sync           | S02 DONE / S03 PLANNED / S04 PLANNED rows + cadence/Done                     | [`../roadmap.md`](../roadmap.md) · [`manifest.md`](manifest.md)                  |
+| 1 | `application/api/*` — per-module API specs | 7 modules (memory/tasks/standards/handoffs/codebase-index/dashboard/context) | [`../../application/api/README.md`](../../application/api/README.md) |
+| 2 | `application/modules/*` — per-module feature docs | Features, stories, test specs, output paths, archetype | [`../../application/modules/manifest.md`](../../application/modules/manifest.md) |
+| 3 | `application/testing/*` — test strategy bridges | Unit/integration/e2e/perf catalog | [`../../testing.md`](../../testing.md) |
+| 4 | Link repair + catalog enrichment | Grep inventory of stale refs + orphan cleanup | [`manifest.md`](manifest.md) · [`../backlog.md`](../backlog.md) P-05 |
+| 5 | `design/domain/event-storming.md` | Timeline + sequenceDiagram + BC flowchart + hotspots | [`../../design/domain/event-storming.md`](../../design/domain/event-storming.md) |
+| 6 | `application/modules/manifest.md` enrichment | 7-row B-Rules table (Feature/Stories/API/Test/Output/Archetype) | [`../../application/modules/manifest.md`](../../application/modules/manifest.md) |
+| 7 | `tasks/{roadmap,sprints/manifest}` sync | S02 DONE / S03 PLANNED / S04 PLANNED rows + cadence/Done | [`../roadmap.md`](../roadmap.md) · [`manifest.md`](manifest.md) |
 
 ## Verification
 

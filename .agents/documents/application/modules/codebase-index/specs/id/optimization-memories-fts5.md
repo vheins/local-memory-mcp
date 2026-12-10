@@ -9,10 +9,10 @@
 
 Pencarian memori saat ini melakukan pemindaian penuh `LIKE '%q%'` pada `content`/`title`/`tags` di dua jalur panas:
 
-| Jalur                      | Lokasi                                               | Masalah                                                                                                                          |
+| Jalur | Lokasi | Masalah |
 | -------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `searchByRepo`             | `src/mcp/entities/memory/entity.ts:173-191`          | `(content LIKE ? OR title LIKE ? OR tags LIKE ?)` — pemindaian tabel penuh per panggilan (dipakai oleh `agent-context.ts:53-69`) |
-| `listMemoriesForDashboard` | `entity.ts:404-496` (pencarian di :480, tag di :464) | `(title LIKE ? OR content LIKE ?)` + `tags LIKE ?` — pemindaian penuh per permintaan dashboard/resource                          |
+| `searchByRepo` | `src/mcp/entities/memory/entity.ts:173-191` | `(content LIKE ? OR title LIKE ? OR tags LIKE ?)` — pemindaian tabel penuh per panggilan (dipakai oleh `agent-context.ts:53-69`) |
+| `listMemoriesForDashboard` | `entity.ts:404-496` (pencarian di :480, tag di :464) | `(title LIKE ? OR content LIKE ?)` + `tags LIKE ?` — pemindaian penuh per permintaan dashboard/resource |
 
 Codebase sudah memiliki pola FTS5 yang mapan untuk diikuti: `codebase_symbols_fts` (tabel konten-eksternal + trigger, `migrations.ts:330-350`) dan `coding_standards_fts` (pola lengkap termasuk backfill, `migrations.ts:672-706`). Tabel `memories_fts` **pernah ada dan dihapus** di migrasi v1 (`dropObsoleteMemoriesFts`, `migrations.ts:760-776`) — jadi ekstensi FTS5 terkonfirmasi terkompilasi ke dalam SQLite ter-bundle (better-sqlite3), dan nama tabel/trigger lama bebas digunakan ulang pada basis data baru maupun yang sudah di-upgrade.
 
@@ -32,12 +32,12 @@ CREATE VIRTUAL TABLE memories_fts USING fts5(
 
 ### Keputusan pemetaan kolom
 
-| Kolom FTS | Sumber (`memories`)                       | Tipe                    | Catatan                                                                                                                                                       |
+| Kolom FTS | Sumber (`memories`) | Tipe | Catatan |
 | --------- | ----------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`   | `title TEXT` (nullable)                   | di-tokenisasi, diindeks | NULL → tanpa token (oke)                                                                                                                                      |
-| `content` | `content TEXT NOT NULL`                   | di-tokenisasi, diindeks | Permukaan pencarian utama                                                                                                                                     |
-| `tags`    | `tags TEXT` (string array JSON, nullable) | di-tokenisasi, diindeks | `unicode61` memperlakukan `[`, `]`, `"`, `,` sebagai pemisah → setiap tag menjadi token yang dapat diindeks (mis. `["data","pipeline"]` → `data`, `pipeline`) |
-| _(rowid)_ | `memories.rowid`                          | kunci join              | `content_rowid='rowid'`; `memories` memiliki PK TEXT sehingga `rowid` tersembunyi tersedia — sama seperti `codebase_symbols` (`migrations.ts:331`)            |
+| `title` | `title TEXT` (nullable) | di-tokenisasi, diindeks | NULL → tanpa token (oke) |
+| `content` | `content TEXT NOT NULL` | di-tokenisasi, diindeks | Permukaan pencarian utama |
+| `tags` | `tags TEXT` (string array JSON, nullable) | di-tokenisasi, diindeks | `unicode61` memperlakukan `[`, `]`, `"`, `,` sebagai pemisah → setiap tag menjadi token yang dapat diindeks (mis. `["data","pipeline"]` → `data`, `pipeline`) |
+| _(rowid)_ | `memories.rowid` | kunci join | `content_rowid='rowid'`; `memories` memiliki PK TEXT sehingga `rowid` tersembunyi tersedia — sama seperti `codebase_symbols` (`migrations.ts:331`) |
 
 ### Opsi yang ditolak (beserta alasannya)
 
@@ -193,16 +193,16 @@ LIMIT ? OFFSET ?;
 
 ### 5.4 Bentuk kueri MATCH (referensi)
 
-| Maksud                                 | Input pengguna      | Ekspresi `MATCH`           |
+| Maksud | Input pengguna | Ekspresi `MATCH` |
 | -------------------------------------- | ------------------- | -------------------------- |
-| Kata kunci tunggal                     | `fts5`              | `fts5*`                    |
-| AND multi-kata kunci (default)         | `data pipeline`     | `data* AND pipeline*`      |
-| AND eksplisit                          | `data AND pipeline` | `data* AND pipeline*`      |
-| OR                                     | `data or pipeline`  | `data* OR pipeline*`       |
-| Frasa                                  | `"data pipeline"`   | `"data pipeline"`          |
-| Prefiks (kata parsial)                 | `opti`              | `opti*`                    |
-| Hanya tag (jika suatu saat diperlukan) | —                   | `tags:data*`               |
-| Tag digabung dengan teks               | —                   | `data* AND tags:pipeline*` |
+| Kata kunci tunggal | `fts5` | `fts5*` |
+| AND multi-kata kunci (default) | `data pipeline` | `data* AND pipeline*` |
+| AND eksplisit | `data AND pipeline` | `data* AND pipeline*` |
+| OR | `data or pipeline` | `data* OR pipeline*` |
+| Frasa | `"data pipeline"` | `"data pipeline"` |
+| Prefiks (kata parsial) | `opti` | `opti*` |
+| Hanya tag (jika suatu saat diperlukan) | — | `tags:data*` |
+| Tag digabung dengan teks | — | `data* AND tags:pipeline*` |
 
 ### 5.5 Di luar cakupan (terverifikasi — **jangan** dialihkan)
 
@@ -253,16 +253,16 @@ Efek bersih: bobot kata kunci `0.30` menjadi sinyal **leksikal** nyata (bm25 ata
 
 ## 7. Kasus Tepi
 
-| Kasus                                                                                  | Perilaku                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Kasus | Perilaku |
 | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Kueri kosong**                                                                       | `searchByRepo("")` → melewati FTS sepenuhnya; kueri terindeks biasa yang diurutkan berdasarkan importance (perilaku saat ini untuk `LIKE '%%'` dipertahankan). Dashboard: `search` tidak ada → tanpa cabang FTS.                                                                                                                                                                                                                                                 |
-| **Kueri semua-stopword / sepenuhnya tersanitasi** (mis. `"the ?!?"`, tanda baca murni) | `buildFtsMatchQuery` → `""` → fallback LIKE (yang mengembalikan semua yang cocok dengan `%%`, yaitu semantik saat ini). FTS5 secara default **tidak memiliki daftar stopword** (tidak seperti FTS4), jadi perilaku stopword hanya apa yang dihilangkan sanitizer. Jika daftar stopword pernah ditambahkan, kueri semua-stopword secara alami mengembalikan 0 baris → fallback terpicu.                                                                           |
-| **Karakter khusus: `"` `*` `-` `(` `)` `~` `:` `'`**                                   | Dihilangkan per-istilah oleh sanitizer sebelum `*` ditambahkan. `data-pipeline` → `data* AND pipeline*` (tanda hubung adalah pemisah `unicode61` — sama seperti LIKE hari ini, yang tidak akan mencocokkan tanda hubung literal kecuali ada). Kutip hanya dihormati sebagai grup frasa seimbang eksplisit; `"` yang tidak seimbang dihilangkan dan token di-AND-kan. `*` dari pengguna dihapus (`*` selalu milik kita — mencegah injeksi operator FTS arbitrer). |
-| **Konten CJK / campuran latin**                                                        | `unicode61`: rangkaian CJK adalah satu token; prefiks per-istilah `数*` tetap cocok. Tanpa segmentasi CJK (tidak seperti trigram). Dapat diterima untuk v1; eskalasi yang didokumentasikan: evaluasi `trigram` jika recall CJK terukur tidak memadai (indeks tumbuh ~2×).                                                                                                                                                                                        |
-| **`title` / `tags` NULL**                                                              | Diizinkan — tidak menghasilkan token, entri rowid tetap ada (trigger INSERT meneruskan NULL; `content` adalah NOT NULL).                                                                                                                                                                                                                                                                                                                                         |
-| **Array JSON `tags`**                                                                  | Di-tokenisasi menjadi token tag individual (`unicode61` memperlakukan `[",:]` sebagai pemisah). Digunakan untuk kecocokan teks bebas; filter tag dashboard sengaja tetap di `m.tags LIKE` (§5.3).                                                                                                                                                                                                                                                                |
-| **Baris diarsipkan / kedaluwarsa**                                                     | Tetap diindeks (trigger UPDATE mengindeks ulang), dikecualikan oleh predikat join — tanpa filter di sisi FTS, sehingga reaktivasi tidak memerlukan pengindeksan ulang.                                                                                                                                                                                                                                                                                           |
-| **Error FTS saat runtime** (MATCH salah format, tabel hilang)                          | Catch gaya `tryFtsSearch` → fallback LIKE (`codebase-symbol.ts:155-215` membuktikan pola ini). Tidak ada kegagalan keras pada alat.                                                                                                                                                                                                                                                                                                                              |
+| **Kueri kosong** | `searchByRepo("")` → melewati FTS sepenuhnya; kueri terindeks biasa yang diurutkan berdasarkan importance (perilaku saat ini untuk `LIKE '%%'` dipertahankan). Dashboard: `search` tidak ada → tanpa cabang FTS. |
+| **Kueri semua-stopword / sepenuhnya tersanitasi** (mis. `"the ?!?"`, tanda baca murni) | `buildFtsMatchQuery` → `""` → fallback LIKE (yang mengembalikan semua yang cocok dengan `%%`, yaitu semantik saat ini). FTS5 secara default **tidak memiliki daftar stopword** (tidak seperti FTS4), jadi perilaku stopword hanya apa yang dihilangkan sanitizer. Jika daftar stopword pernah ditambahkan, kueri semua-stopword secara alami mengembalikan 0 baris → fallback terpicu. |
+| **Karakter khusus: `"` `*` `-` `(` `)` `~` `:` `'`** | Dihilangkan per-istilah oleh sanitizer sebelum `*` ditambahkan. `data-pipeline` → `data* AND pipeline*` (tanda hubung adalah pemisah `unicode61` — sama seperti LIKE hari ini, yang tidak akan mencocokkan tanda hubung literal kecuali ada). Kutip hanya dihormati sebagai grup frasa seimbang eksplisit; `"` yang tidak seimbang dihilangkan dan token di-AND-kan. `*` dari pengguna dihapus (`*` selalu milik kita — mencegah injeksi operator FTS arbitrer). |
+| **Konten CJK / campuran latin** | `unicode61`: rangkaian CJK adalah satu token; prefiks per-istilah `数*` tetap cocok. Tanpa segmentasi CJK (tidak seperti trigram). Dapat diterima untuk v1; eskalasi yang didokumentasikan: evaluasi `trigram` jika recall CJK terukur tidak memadai (indeks tumbuh ~2×). |
+| **`title` / `tags` NULL** | Diizinkan — tidak menghasilkan token, entri rowid tetap ada (trigger INSERT meneruskan NULL; `content` adalah NOT NULL). |
+| **Array JSON `tags`** | Di-tokenisasi menjadi token tag individual (`unicode61` memperlakukan `[",:]` sebagai pemisah). Digunakan untuk kecocokan teks bebas; filter tag dashboard sengaja tetap di `m.tags LIKE` (§5.3). |
+| **Baris diarsipkan / kedaluwarsa** | Tetap diindeks (trigger UPDATE mengindeks ulang), dikecualikan oleh predikat join — tanpa filter di sisi FTS, sehingga reaktivasi tidak memerlukan pengindeksan ulang. |
+| **Error FTS saat runtime** (MATCH salah format, tabel hilang) | Catch gaya `tryFtsSearch` → fallback LIKE (`codebase-symbol.ts:155-215` membuktikan pola ini). Tidak ada kegagalan keras pada alat. |
 
 ## 8. Rencana Rollback
 
@@ -283,13 +283,13 @@ DROP TABLE IF EXISTS memories_fts;
 
 ## 9. Rencana Bertahap
 
-| Fase                                               | Pekerjaan                                                                                                                                    | Kriteria penerimaan                                                                                                                                                                                                                                                                                                                                  |
+| Fase | Pekerjaan | Kriteria penerimaan |
 | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **P1 — Migrasi** ✅ dirilis (v10)                  | Tambahkan entri v10 (diusulkan v8): buat `memories_fts` + 3 trigger + backfill (guard/log `SELECT COUNT`).                                   | (a) DB baru: migrasi ke v10 dengan bersih; jumlah `memories_fts` == jumlah `memories`. (b) DB v7 yang ada di-upgrade di tempat; migrasi dilewati pada run kedua (idempoten). (c) Round-trip: insert → baris di FTS; update title → token lama hilang, yang baru ada; delete → baris dihapus. (d) Belum ada pengalihan LIKE — nol perubahan perilaku. |
-| **P2 — Integritas backfill & utilitas rebuild** ✅ | Verifikasi paritas: untuk kueri sampel, himpunan kandidat FTS ⊇ hasil LIKE pada kecocokan awal-token; dokumentasikan penggunaan `'rebuild'`. | Paritas `SELECT COUNT(*)`; spot-check recall awal-token vs LIKE; rebuild mereproduksi indeks identik (hash dari himpunan rowid).                                                                                                                                                                                                                     |
-| **P3 — Pengalihan kueri** ✅                       | Tambahkan `buildFtsMatchQuery`; alihkan `searchByRepo` + `listMemoriesForDashboard` dengan fallback LIKE.                                    | Test yang ada lulus: `sqlite.test.ts:225-241` (kedaluwarsa dikecualikan), `agent-context.test.ts:123`, `tasks.bulk.test.ts:488`; daftar dashboard mempertahankan filter + sort yang di-allowlist; jalur kueri-kosong tidak tersentuh; kueri karakter khusus jatuh dengan anggun.                                                                     |
-| **P4 — Integrasi hibrida** ✅                      | Skor kata kunci FTS (bm25 min-max) menggantikan skor vektor dalam bobot kata kunci 0.30; hit khusus-FTS digabung sebagai kandidat tambahan.  | Pencarian `memory.read.ts` mengembalikan hasil dengan komponen kata kunci ≠ 0 untuk hit leksikal; kegagalan FTS → fallback error yang ada; bobot SPEC-001 tidak berubah; paritas `memory.search.test.ts` / `e2e.e2e.test.ts:35`.                                                                                                                     |
-| **P5 — Pengerasan & dok rollback** 🔜 NEXT PHASE   | Opsional evaluasi `trigram` (ukur recall/`EXPLAIN QUERY PLAN` pada kueri lambat), dokumentasikan SQL rollback di header file migrasi.        | Skrip rollback diverifikasi terhadap DB snapshot; perbandingan performa (LIKE vs FTS) dicatat di komentar task. — **belum diimplementasikan, ditunda**.                                                                                                                                                                                              |
+| **P1 — Migrasi** ✅ dirilis (v10) | Tambahkan entri v10 (diusulkan v8): buat `memories_fts` + 3 trigger + backfill (guard/log `SELECT COUNT`). | (a) DB baru: migrasi ke v10 dengan bersih; jumlah `memories_fts` == jumlah `memories`. (b) DB v7 yang ada di-upgrade di tempat; migrasi dilewati pada run kedua (idempoten). (c) Round-trip: insert → baris di FTS; update title → token lama hilang, yang baru ada; delete → baris dihapus. (d) Belum ada pengalihan LIKE — nol perubahan perilaku. |
+| **P2 — Integritas backfill & utilitas rebuild** ✅ | Verifikasi paritas: untuk kueri sampel, himpunan kandidat FTS ⊇ hasil LIKE pada kecocokan awal-token; dokumentasikan penggunaan `'rebuild'`. | Paritas `SELECT COUNT(*)`; spot-check recall awal-token vs LIKE; rebuild mereproduksi indeks identik (hash dari himpunan rowid). |
+| **P3 — Pengalihan kueri** ✅ | Tambahkan `buildFtsMatchQuery`; alihkan `searchByRepo` + `listMemoriesForDashboard` dengan fallback LIKE. | Test yang ada lulus: `sqlite.test.ts:225-241` (kedaluwarsa dikecualikan), `agent-context.test.ts:123`, `tasks.bulk.test.ts:488`; daftar dashboard mempertahankan filter + sort yang di-allowlist; jalur kueri-kosong tidak tersentuh; kueri karakter khusus jatuh dengan anggun. |
+| **P4 — Integrasi hibrida** ✅ | Skor kata kunci FTS (bm25 min-max) menggantikan skor vektor dalam bobot kata kunci 0.30; hit khusus-FTS digabung sebagai kandidat tambahan. | Pencarian `memory.read.ts` mengembalikan hasil dengan komponen kata kunci ≠ 0 untuk hit leksikal; kegagalan FTS → fallback error yang ada; bobot SPEC-001 tidak berubah; paritas `memory.search.test.ts` / `e2e.e2e.test.ts:35`. |
+| **P5 — Pengerasan & dok rollback** 🔜 NEXT PHASE | Opsional evaluasi `trigram` (ukur recall/`EXPLAIN QUERY PLAN` pada kueri lambat), dokumentasikan SQL rollback di header file migrasi. | Skrip rollback diverifikasi terhadap DB snapshot; perbandingan performa (LIKE vs FTS) dicatat di komentar task. — **belum diimplementasikan, ditunda**. |
 
 > **Status bertahap:** P1–P4 dirilis dan terverifikasi di `src/` (migrasi v10, `utils/fts.ts`, `entities/memory/search.ts`, `tools/memory.read.ts`). P5 (evaluasi tokenizer trigram + dokumentasi rollback) adalah **NEXT PHASE** — belum diimplementasikan.
 

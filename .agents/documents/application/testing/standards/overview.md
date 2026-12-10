@@ -16,24 +16,24 @@ This is a lookup and reference module with no FSM — lifecycle is `CREATE` → 
 
 ## Pyramid
 
-| Layer       | Marker                  | Focus                                                                                        | Example                                                | Share |
+| Layer | Marker | Focus | Example | Share |
 | :---------- | :---------------------- | :------------------------------------------------------------------------------------------- | :----------------------------------------------------- | :---- |
-| Unit        | `*.test.ts`             | Predicate builder, tag and language filter parsing, `is_global` guard, `parent_id` hierarchy | `src/mcp/tests/standard.read.test.ts` pure helpers     | 70%   |
-| Integration | `*.integration.test.ts` | Tool route → store: `standard-write` → `standard-read` round-trip with scoping matrix        | `createTestStore()` plus `is_global` true/false matrix | 22%   |
-| E2E         | `*.e2e.test.ts`         | Agent onboarding: load standard by tag, apply to generated code, acknowledge                 | Full `standard-read` → code generation flow            | 6%    |
-| Perf        | `*.perf.test.ts`        | List pagination at scale (hundreds of standards) plus vector re-enqueue throughput           | `standard-read` with `limit` and `offset` stress       | 2%    |
+| Unit | `*.test.ts` | Predicate builder, tag and language filter parsing, `is_global` guard, `parent_id` hierarchy | `src/mcp/tests/standard.read.test.ts` pure helpers | 70% |
+| Integration | `*.integration.test.ts` | Tool route → store: `standard-write` → `standard-read` round-trip with scoping matrix | `createTestStore()` plus `is_global` true/false matrix | 22% |
+| E2E | `*.e2e.test.ts` | Agent onboarding: load standard by tag, apply to generated code, acknowledge | Full `standard-read` → code generation flow | 6% |
+| Perf | `*.perf.test.ts` | List pagination at scale (hundreds of standards) plus vector re-enqueue throughput | `standard-read` with `limit` and `offset` stress | 2% |
 
 Ratio target reflects heavy unit coverage for predicate logic with a thin but mandatory scoping integration layer — the `is_global` predicate is the critical gate (STD-C-03). End-to-end tests prove the S1 hydrate → implement → `standard-write` refinement loop converges. Perf asserts truncation and vector re-enqueue latency, not exact milliseconds.
 
 ## Risk Register
 
-| Risk                               | Likelihood | Impact   | Mitigation in tests                                    |
+| Risk | Likelihood | Impact | Mitigation in tests |
 | :--------------------------------- | :--------- | :------- | :----------------------------------------------------- |
-| Scoped row visible globally        | Medium     | Critical | STD-C-03: global plus scoped matrix, cross-owner reads |
-| Tag injection into FTS             | Low        | Medium   | Language and tag filter fuzzing (STD-C-04, STD-C-05)   |
-| Duplicate `code` under concurrency | Low        | High     | Chaos STD-C-15: parallel writes with same tag          |
-| Vector orphan after CASCADE        | Low        | Medium   | STD-C-08: delete cascades to `standard_vectors`        |
-| Stale `is_global` precedence       | Low        | Medium   | Update then read matrix with both predicates           |
+| Scoped row visible globally | Medium | Critical | STD-C-03: global plus scoped matrix, cross-owner reads |
+| Tag injection into FTS | Low | Medium | Language and tag filter fuzzing (STD-C-04, STD-C-05) |
+| Duplicate `code` under concurrency | Low | High | Chaos STD-C-15: parallel writes with same tag |
+| Vector orphan after CASCADE | Low | Medium | STD-C-08: delete cascades to `standard_vectors` |
+| Stale `is_global` precedence | Low | Medium | Update then read matrix with both predicates |
 
 ## Fixtures
 

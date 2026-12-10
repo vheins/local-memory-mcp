@@ -8,14 +8,14 @@ Dashboard Shell is the operational workspace for the local-memory MCP. It is an 
 
 ## 2. User Stories
 
-| #   | As a ...       | I want ...                                                              | So that ...                               |
+| # | As a ... | I want ... | So that ... |
 | --- | -------------- | ----------------------------------------------------------------------- | ----------------------------------------- |
-| 1   | Operator       | to open the dashboard and see workspace tabs with repo context          | I orient quickly without CLI              |
-| 2   | Operator       | to switch workspace (repo) and have all tabs re-scope                   | I operate multi-repo from one host        |
-| 3   | Agent reviewer | to browse Memories/Tasks/KG with search + pagination                    | I audit what agents persisted             |
-| 4   | Operator       | to see index freshness, queue depth, and health in one view             | I detect staleness and embedding lag      |
-| 5   | Admin          | to set `DASHBOARD_TOKEN` and gate access                                | The dashboard is not open on shared hosts |
-| 6   | Developer      | to run `dashboard:dev` (:5173 proxying `/api` → :3456) for live UI work | I iterate without rebuilding the bundle   |
+| 1 | Operator | to open the dashboard and see workspace tabs with repo context | I orient quickly without CLI |
+| 2 | Operator | to switch workspace (repo) and have all tabs re-scope | I operate multi-repo from one host |
+| 3 | Agent reviewer | to browse Memories/Tasks/KG with search + pagination | I audit what agents persisted |
+| 4 | Operator | to see index freshness, queue depth, and health in one view | I detect staleness and embedding lag |
+| 5 | Admin | to set `DASHBOARD_TOKEN` and gate access | The dashboard is not open on shared hosts |
+| 6 | Developer | to run `dashboard:dev` (:5173 proxying `/api` → :3456) for live UI work | I iterate without rebuilding the bundle |
 
 ## 3. Business Logic (Pseudocode)
 
@@ -113,18 +113,18 @@ Cache TTLs: `DASHBOARD_STATS_TTL_MS=30000`, `DASHBOARD_KG_TTL_MS=30000`, `ARENA_
 
 ## 6. Public Interface
 
-| Surface | Endpoint / Route            | Params                                    | Returns                                                       |
+| Surface | Endpoint / Route | Params | Returns |
 | :------ | :-------------------------- | :---------------------------------------- | :------------------------------------------------------------ |
-| REST    | `GET /api/memories?repo=X`  | `repo` (short), `limit`/`offset`, `query` | Paginated memories (merged owners + badges)                   |
-| REST    | `GET /api/tasks?repo=X`     | `repo`, `status`, `phase`                 | Tasks board data                                              |
-| REST    | `GET /api/standards?repo=X` | `repo`, `language`, `stack`               | Standards catalog                                             |
-| REST    | `GET /api/handoffs?repo=X`  | `repo`, `status`                          | Handoffs + claims                                             |
-| REST    | `GET /api/codebase?repo=X`  | `repo`                                    | Index status + symbol counts                                  |
-| REST    | `GET /api/kg?repo=X`        | `repo`                                    | Graph payload (nodes/edges, capped `KG_MAX_GRAPH_EDGES=4000`) |
-| REST    | `GET /api/stats?repo=X`     | `repo`                                    | Aggregated counts (cached 30s)                                |
-| REST    | `GET /api/arena?repo=X`     | `repo`                                    | Arena overview (cached 5s)                                    |
-| REST    | `GET /api/health`           | —                                         | Health + version + DB path                                    |
-| SPA     | `/*`                        | workspace in URL/query                    | Svelte shell + tab router                                     |
+| REST | `GET /api/memories?repo=X` | `repo` (short), `limit`/`offset`, `query` | Paginated memories (merged owners + badges) |
+| REST | `GET /api/tasks?repo=X` | `repo`, `status`, `phase` | Tasks board data |
+| REST | `GET /api/standards?repo=X` | `repo`, `language`, `stack` | Standards catalog |
+| REST | `GET /api/handoffs?repo=X` | `repo`, `status` | Handoffs + claims |
+| REST | `GET /api/codebase?repo=X` | `repo` | Index status + symbol counts |
+| REST | `GET /api/kg?repo=X` | `repo` | Graph payload (nodes/edges, capped `KG_MAX_GRAPH_EDGES=4000`) |
+| REST | `GET /api/stats?repo=X` | `repo` | Aggregated counts (cached 30s) |
+| REST | `GET /api/arena?repo=X` | `repo` | Arena overview (cached 5s) |
+| REST | `GET /api/health` | — | Health + version + DB path |
+| SPA | `/*` | workspace in URL/query | Svelte shell + tab router |
 
 Auth: `Authorization: Bearer <DASHBOARD_TOKEN>` when `DASHBOARD_TOKEN` is set; unset = open. CORS: loopback by default (`DASHBOARD_HOST=127.0.0.1`).
 
@@ -138,13 +138,13 @@ Auth: `Authorization: Bearer <DASHBOARD_TOKEN>` when `DASHBOARD_TOKEN` is set; u
 
 ## 8. Limitations
 
-| Limitation               | Detail                                                                        | Mitigation                                             |
+| Limitation | Detail | Mitigation |
 | :----------------------- | :---------------------------------------------------------------------------- | :----------------------------------------------------- |
-| Repo-only aggregation    | Controllers merge by short `repo` (ADR-008); per-owner isolation via MCP only | Owner badge per row; MCP for strict scoping            |
-| Build-required serving   | `npm run dashboard` serves built bundle; stale bundle throws                  | Run `npm run build` or `npm run dashboard:build` first |
-| Loopback default         | `DASHBOARD_HOST=127.0.0.1` — not LAN-reachable                                | Set `DASHBOARD_HOST=0.0.0.0` + `DASHBOARD_TOKEN`       |
-| Stats/KG cache staleness | 30s TTL on stats/KG, 5s on arena                                              | Cache-bypass via query param or manual refresh         |
-| No multi-workspace tabs  | One workspace (repo) active at a time                                         | Switch workspace; no split-pane multi-repo             |
+| Repo-only aggregation | Controllers merge by short `repo` (ADR-008); per-owner isolation via MCP only | Owner badge per row; MCP for strict scoping |
+| Build-required serving | `npm run dashboard` serves built bundle; stale bundle throws | Run `npm run build` or `npm run dashboard:build` first |
+| Loopback default | `DASHBOARD_HOST=127.0.0.1` — not LAN-reachable | Set `DASHBOARD_HOST=0.0.0.0` + `DASHBOARD_TOKEN` |
+| Stats/KG cache staleness | 30s TTL on stats/KG, 5s on arena | Cache-bypass via query param or manual refresh |
+| No multi-workspace tabs | One workspace (repo) active at a time | Switch workspace; no split-pane multi-repo |
 
 ## 9. Compliance
 
@@ -179,14 +179,14 @@ Responsive: collapsible sidebar on narrow viewports; tab bar scrolls horizontall
 
 ## 11. Implementation Tasks
 
-| #   | Task                                                                          | Scope                                                                                  |
+| # | Task | Scope |
 | --- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| 1   | Express server + auth gate + static SPA serving + `ensureDashboardBuild` trap | `src/dashboard/server.ts`, `bin/mcp-memory-dashboard.js`                               |
-| 2   | REST controllers (memories/tasks/standards/handoffs/kg/stats/arena/health)    | `src/dashboard/services/`, `src/dashboard/controllers/`                                |
-| 3   | Svelte 5 shell + workspace store + sidebar/topbar + tab router                | `src/dashboard/ui/src/lib/components/Shell*.svelte`, `src/dashboard/ui/src/App.svelte` |
-| 4   | Per-tab views (board/list/graph) + detail drawers + pagination                | `src/dashboard/ui/src/lib/components/` (per-tab)                                       |
-| 5   | Cache layers (stats 30s, KG 30s, arena 5s) + visibility-aware polling         | `src/dashboard/services/cache.ts`, UI polling composables                              |
-| 6   | Build pipeline (Vite + tsup + gen-bins) + nested workspace wiring             | `src/dashboard/ui/vite.config.ts`, `tsup.config.ts`, `scripts/gen-bins.mjs`            |
+| 1 | Express server + auth gate + static SPA serving + `ensureDashboardBuild` trap | `src/dashboard/server.ts`, `bin/mcp-memory-dashboard.js` |
+| 2 | REST controllers (memories/tasks/standards/handoffs/kg/stats/arena/health) | `src/dashboard/services/`, `src/dashboard/controllers/` |
+| 3 | Svelte 5 shell + workspace store + sidebar/topbar + tab router | `src/dashboard/ui/src/lib/components/Shell*.svelte`, `src/dashboard/ui/src/App.svelte` |
+| 4 | Per-tab views (board/list/graph) + detail drawers + pagination | `src/dashboard/ui/src/lib/components/` (per-tab) |
+| 5 | Cache layers (stats 30s, KG 30s, arena 5s) + visibility-aware polling | `src/dashboard/services/cache.ts`, UI polling composables |
+| 6 | Build pipeline (Vite + tsup + gen-bins) + nested workspace wiring | `src/dashboard/ui/vite.config.ts`, `tsup.config.ts`, `scripts/gen-bins.mjs` |
 
 ## 12. Cross-References
 

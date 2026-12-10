@@ -210,13 +210,13 @@ class IndexOrchestrator {
 
 **Pipeline Phases (MVP):**
 
-| Phase                   | Steps                                                                                         |
+| Phase | Steps |
 | :---------------------- | :-------------------------------------------------------------------------------------------- |
-| **1. Discovery**        | Walk directory tree → filter by include/exclude/binary/size → return file list                |
+| **1. Discovery** | Walk directory tree → filter by include/exclude/binary/size → return file list |
 | **2. Checksum Compare** | Query existing `codebase_files` → compare checksums → classify: new/changed/unchanged/deleted |
-| **3. Parse Batch**      | Dequeue files in batches → parse via tree-sitter → collect symbols                            |
-| **4. Store Batch**      | Transaction: delete old symbols for file → insert new symbols → update file metadata          |
-| **5. Cleanup**          | Remove deleted files → clear queue → record index completion                                  |
+| **3. Parse Batch** | Dequeue files in batches → parse via tree-sitter → collect symbols |
+| **4. Store Batch** | Transaction: delete old symbols for file → insert new symbols → update file metadata |
+| **5. Cleanup** | Remove deleted files → clear queue → record index completion |
 
 ### 4. CodebaseIndexEntity (`entity.ts`)
 
@@ -320,7 +320,7 @@ interface LanguageVisitor {
 
 **Concrete Implementations (MVP):**
 
-| Visitor             | Language               | Grammar                  | Key Query Patterns                                                                                                                                          |
+| Visitor | Language | Grammar | Key Query Patterns |
 | :------------------ | :--------------------- | :----------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TypeScriptVisitor` | TypeScript, JavaScript | `tree-sitter-typescript` | `function_declaration`, `class_declaration`, `interface_declaration`, `type_alias_declaration`, `enum_declaration`, `method_definition`, `export_statement` |
 
@@ -472,23 +472,23 @@ sequenceDiagram
 
 Full API contract specifications (Zod schemas, input/output types, error codes) are in `../../api/codebase-index/api-codebase.md`.
 
-| Tool               | Input                                                               | Output                                                                  | Write? |
+| Tool | Input | Output | Write? |
 | :----------------- | :------------------------------------------------------------------ | :---------------------------------------------------------------------- | :----: |
-| `index_repository` | `{ projectPath?: string }`                                          | `{ status, files*, symbols*, duration }`                                |  Yes   |
-| `get_file_symbols` | `{ filePath: string, includeRelations?: bool }`                     | `{ file, symbols[], relations?[] }`                                     |   No   |
-| `search_symbols`   | `{ query: string, kind?, filePath?, isExported?, limit?, offset? }` | `{ symbols[], total, limit, offset }`                                   |   No   |
-| `get_architecture` | `{ projectPath?: string }`                                          | `{ languages[], total*, symbolCounts, entryPoints[] }`                  |   No   |
-| `trace_symbol`     | `{ symbolName: string, direction?, maxDepth?, projectPath? }`       | `{ symbol, inbound[], outbound[] }`                                     |   No   |
-| `index_status`     | `{ projectPath?: string }`                                          | `{ indexed, status, progress?, lastIndexedAt, fileCount, symbolCount }` |   No   |
+| `index_repository` | `{ projectPath?: string }` | `{ status, files*, symbols*, duration }` | Yes |
+| `get_file_symbols` | `{ filePath: string, includeRelations?: bool }` | `{ file, symbols[], relations?[] }` | No |
+| `search_symbols` | `{ query: string, kind?, filePath?, isExported?, limit?, offset? }` | `{ symbols[], total, limit, offset }` | No |
+| `get_architecture` | `{ projectPath?: string }` | `{ languages[], total*, symbolCounts, entryPoints[] }` | No |
+| `trace_symbol` | `{ symbolName: string, direction?, maxDepth?, projectPath? }` | `{ symbol, inbound[], outbound[] }` | No |
+| `index_status` | `{ projectPath?: string }` | `{ indexed, status, progress?, lastIndexedAt, fileCount, symbolCount }` | No |
 
 ### Resource URIs (Phase 1.2)
 
-| URI Template                                                      | Returns                                 |
+| URI Template | Returns |
 | :---------------------------------------------------------------- | :-------------------------------------- |
-| `codebase://{project}/summary`                                    | JSON (same shape as `get_architecture`) |
-| `codebase://{project}/files/{filePath}`                           | JSON (same shape as `get_file_symbols`) |
-| `codebase://{project}/symbols/{symbolId}`                         | JSON `{ symbol, relations[] }`          |
-| `codebase://{project}/search?q={query}&kind={kind}&limit={limit}` | JSON (same shape as `search_symbols`)   |
+| `codebase://{project}/summary` | JSON (same shape as `get_architecture`) |
+| `codebase://{project}/files/{filePath}` | JSON (same shape as `get_file_symbols`) |
+| `codebase://{project}/symbols/{symbolId}` | JSON `{ symbol, relations[] }` |
+| `codebase://{project}/search?q={query}&kind={kind}&limit={limit}` | JSON (same shape as `search_symbols`) |
 
 ### Response Format
 
@@ -521,27 +521,27 @@ Full schema (DDL, indexes, migration code) is in `./design-schema.md`.
 
 ### Tables (Migration v3 — Additive)
 
-| Table                  | Purpose                | Key Columns                                                                                                                                | Foreign Keys                                   |
+| Table | Purpose | Key Columns | Foreign Keys |
 | :--------------------- | :--------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------- |
-| `codebase_files`       | Per-file metadata      | `id`, `project_path`, `file_path`, `language`, `checksum`, `status`, `size`, `line_count`                                                  | —                                              |
-| `codebase_symbols`     | Extracted declarations | `id`, `file_id`, `name`, `kind`, `qualified_name`, `signature`, `start_line`, `end_line`, `doc_comment`, `is_exported`, `parent_symbol_id` | `file_id → codebase_files(id) CASCADE`         |
-| `codebase_relations`   | Symbol relationships   | `id`, `source_symbol_id`, `target_symbol_id`, `relation_type`, `file_id`, `source_line`                                                    | `source/target → codebase_symbols(id) CASCADE` |
-| `codebase_index_queue` | Parse work queue       | `id`, `project_path`, `file_path`, `priority`, `status`                                                                                    | —                                              |
+| `codebase_files` | Per-file metadata | `id`, `project_path`, `file_path`, `language`, `checksum`, `status`, `size`, `line_count` | — |
+| `codebase_symbols` | Extracted declarations | `id`, `file_id`, `name`, `kind`, `qualified_name`, `signature`, `start_line`, `end_line`, `doc_comment`, `is_exported`, `parent_symbol_id` | `file_id → codebase_files(id) CASCADE` |
+| `codebase_relations` | Symbol relationships | `id`, `source_symbol_id`, `target_symbol_id`, `relation_type`, `file_id`, `source_line` | `source/target → codebase_symbols(id) CASCADE` |
+| `codebase_index_queue` | Parse work queue | `id`, `project_path`, `file_path`, `priority`, `status` | — |
 
 ### Key Indexes
 
-| Table                  | Index                       | Column(s)                                             |          Unique?           |
+| Table | Index | Column(s) | Unique? |
 | :--------------------- | :-------------------------- | :---------------------------------------------------- | :------------------------: |
-| `codebase_files`       | `idx_files_project_file`    | `(project_path, file_path)`                           |            Yes             |
-| `codebase_files`       | `idx_files_status`          | `(status)`                                            |             No             |
-| `codebase_symbols`     | `idx_symbols_name`          | `(name)`                                              |             No             |
-| `codebase_symbols`     | `idx_symbols_name_kind`     | `(name, kind)`                                        |             No             |
-| `codebase_symbols`     | `idx_symbols_file_id`       | `(file_id)`                                           |             No             |
-| `codebase_symbols`     | `idx_symbols_exported`      | `(is_exported)`                                       | Partial (WHERE exported=1) |
-| `codebase_relations`   | `idx_relations_unique`      | `(source_symbol_id, target_symbol_id, relation_type)` |            Yes             |
-| `codebase_relations`   | `idx_relations_source`      | `(source_symbol_id)`                                  |             No             |
-| `codebase_relations`   | `idx_relations_target`      | `(target_symbol_id)`                                  |             No             |
-| `codebase_index_queue` | `idx_queue_status_priority` | `(status, priority)`                                  |             No             |
+| `codebase_files` | `idx_files_project_file` | `(project_path, file_path)` | Yes |
+| `codebase_files` | `idx_files_status` | `(status)` | No |
+| `codebase_symbols` | `idx_symbols_name` | `(name)` | No |
+| `codebase_symbols` | `idx_symbols_name_kind` | `(name, kind)` | No |
+| `codebase_symbols` | `idx_symbols_file_id` | `(file_id)` | No |
+| `codebase_symbols` | `idx_symbols_exported` | `(is_exported)` | Partial (WHERE exported=1) |
+| `codebase_relations` | `idx_relations_unique` | `(source_symbol_id, target_symbol_id, relation_type)` | Yes |
+| `codebase_relations` | `idx_relations_source` | `(source_symbol_id)` | No |
+| `codebase_relations` | `idx_relations_target` | `(target_symbol_id)` | No |
+| `codebase_index_queue` | `idx_queue_status_priority` | `(status, priority)` | No |
 
 ### Migration Version
 
@@ -549,12 +549,12 @@ Bump `SCHEMA_VERSION` from **2** to **3** in `src/mcp/storage/migrations/index.t
 
 ### Data Volume Estimates
 
-| Project Size | Files  | Symbols | Relations | DB Growth |
+| Project Size | Files | Symbols | Relations | DB Growth |
 | :----------- | :----- | :------ | :-------- | :-------- |
-| Small        | 100    | 1,500   | 3,000     | ~2 MB     |
-| Medium       | 1,000  | 15,000  | 30,000    | ~15 MB    |
-| Large        | 5,000  | 75,000  | 150,000   | ~50 MB    |
-| Very Large   | 20,000 | 300,000 | 600,000   | ~150 MB   |
+| Small | 100 | 1,500 | 3,000 | ~2 MB |
+| Medium | 1,000 | 15,000 | 30,000 | ~15 MB |
+| Large | 5,000 | 75,000 | 150,000 | ~50 MB |
+| Very Large | 20,000 | 300,000 | 600,000 | ~150 MB |
 
 ---
 
@@ -562,41 +562,41 @@ Bump `SCHEMA_VERSION` from **2** to **3** in `src/mcp/storage/migrations/index.t
 
 ### Threat Model
 
-| Threat                                                                              | Severity | Mitigation                                                                                                              |
+| Threat | Severity | Mitigation |
 | :---------------------------------------------------------------------------------- | :------- | :---------------------------------------------------------------------------------------------------------------------- |
-| **Path traversal**: Agent passes `projectPath` outside allowed roots                | High     | Validate `projectPath` is within MCP root directories via `normalizeToolArgs()`. Reject paths containing `..` segments. |
-| **Arbitrary file read**: Agent reads non-indexed files via path tricks              | Medium   | `get_file_symbols` only returns data for files in `codebase_files`. File paths are relative, stored from discovery.     |
-| **Code injection via source file**: Malicious source file exploits tree-sitter WASM | Low      | tree-sitter operates on a read-only AST; no code evaluation. WASM runs in isolated memory space.                        |
-| **Storage exhaustion**: Agent indexes massive projects, fills disk                  | Low      | File count guard (50K limit for auto-index); file size limit (1MB default); storage budget warning at 500MB.            |
-| **Side-channel via timing**: Index timing reveals file structure                    | Low      | Not applicable for local-only deployment. No network timing attack surface.                                             |
-| **Race condition**: Concurrent index operations corrupt data                        | Medium   | Write mutex via `proper-lockfile`; SQLite transactions for atomic batch writes.                                         |
+| **Path traversal**: Agent passes `projectPath` outside allowed roots | High | Validate `projectPath` is within MCP root directories via `normalizeToolArgs()`. Reject paths containing `..` segments. |
+| **Arbitrary file read**: Agent reads non-indexed files via path tricks | Medium | `get_file_symbols` only returns data for files in `codebase_files`. File paths are relative, stored from discovery. |
+| **Code injection via source file**: Malicious source file exploits tree-sitter WASM | Low | tree-sitter operates on a read-only AST; no code evaluation. WASM runs in isolated memory space. |
+| **Storage exhaustion**: Agent indexes massive projects, fills disk | Low | File count guard (50K limit for auto-index); file size limit (1MB default); storage budget warning at 500MB. |
+| **Side-channel via timing**: Index timing reveals file structure | Low | Not applicable for local-only deployment. No network timing attack surface. |
+| **Race condition**: Concurrent index operations corrupt data | Medium | Write mutex via `proper-lockfile`; SQLite transactions for atomic batch writes. |
 
 ### Security Controls
 
-| Control           | Implementation                                                              |
+| Control | Implementation |
 | :---------------- | :-------------------------------------------------------------------------- |
-| Input validation  | Zod schemas for all tool inputs                                             |
-| Path sanitization | Path must resolve within MCP root boundaries                                |
+| Input validation | Zod schemas for all tool inputs |
+| Path sanitization | Path must resolve within MCP root boundaries |
 | No code execution | tree-sitter is a read-only parser; no JavaScript evaluation of source files |
-| Audit logging     | All tool calls logged to `action_log` with input params and timestamps      |
-| Write locking     | `store.withWrite()` for all mutation operations                             |
-| Resource limits   | File count, file size, parse timeout, result count limits                   |
+| Audit logging | All tool calls logged to `action_log` with input params and timestamps |
+| Write locking | `store.withWrite()` for all mutation operations |
+| Resource limits | File count, file size, parse timeout, result count limits |
 
 ---
 
 ## Performance Targets
 
-| Metric                                | Target               | How Measured                          | Critical for MVP? |
+| Metric | Target | How Measured | Critical for MVP? |
 | :------------------------------------ | :------------------- | :------------------------------------ | :---------------: |
-| Cold index (10K files, 500K LOC)      | <60 seconds          | Wall clock, `index_repository` timing |        Yes        |
-| Incremental index (100 changed files) | <10 seconds          | Wall clock, incremental run           |      Ph 1.1       |
-| `search_symbols` P99 latency          | <100ms               | Instrumented query timing             |        Yes        |
-| `get_file_symbols` P50/P99            | <10ms / <50ms        | Instrumented query timing             |        Yes        |
-| `trace_symbol` P99 (depth=3)          | <200ms               | Instrumented recursive CTE timing     |      Ph 1.1       |
-| `get_architecture` response           | <500ms               | Aggregate query timing                |      Ph 1.1       |
-| Index memory peak                     | <2GB for 50K files   | Heap snapshot during parse            |        Yes        |
-| Server baseline with index loaded     | <50MB additional RAM | Memory usage before/after             |        Yes        |
-| Parse throughput                      | >100 files/second    | Files / batch duration                |        Yes        |
+| Cold index (10K files, 500K LOC) | <60 seconds | Wall clock, `index_repository` timing | Yes |
+| Incremental index (100 changed files) | <10 seconds | Wall clock, incremental run | Ph 1.1 |
+| `search_symbols` P99 latency | <100ms | Instrumented query timing | Yes |
+| `get_file_symbols` P50/P99 | <10ms / <50ms | Instrumented query timing | Yes |
+| `trace_symbol` P99 (depth=3) | <200ms | Instrumented recursive CTE timing | Ph 1.1 |
+| `get_architecture` response | <500ms | Aggregate query timing | Ph 1.1 |
+| Index memory peak | <2GB for 50K files | Heap snapshot during parse | Yes |
+| Server baseline with index loaded | <50MB additional RAM | Memory usage before/after | Yes |
+| Parse throughput | >100 files/second | Files / batch duration | Yes |
 
 ---
 
@@ -604,50 +604,50 @@ Bump `SCHEMA_VERSION` from **2** to **3** in `src/mcp/storage/migrations/index.t
 
 ### Test Levels
 
-| Level              | Focus                                                                   | Tools                  | Location                                                       |
+| Level | Focus | Tools | Location |
 | :----------------- | :---------------------------------------------------------------------- | :--------------------- | :------------------------------------------------------------- |
-| **Unit**           | Individual service logic (discovery, entity queries, schema validation) | Vitest                 | `src/mcp/tests/codebase-index/*.test.ts`                       |
-| **Integration**    | End-to-end index pipeline with real SQLite backend                      | Vitest + temp SQLite   | `src/mcp/tests/codebase-index/mcp-tools.integration.*.test.ts` |
-| **Parser Fixture** | tree-sitter AST extraction against known source files                   | Vitest + fixture files | `src/mcp/tests/fixtures/codebase-index/`                       |
-| **MCP Tool**       | Tool handler input/output contract verification                         | Vitest + mock DB       | `src/mcp/tests/codebase-index/mcp-tools.integration.*.test.ts` |
+| **Unit** | Individual service logic (discovery, entity queries, schema validation) | Vitest | `src/mcp/tests/codebase-index/*.test.ts` |
+| **Integration** | End-to-end index pipeline with real SQLite backend | Vitest + temp SQLite | `src/mcp/tests/codebase-index/mcp-tools.integration.*.test.ts` |
+| **Parser Fixture** | tree-sitter AST extraction against known source files | Vitest + fixture files | `src/mcp/tests/fixtures/codebase-index/` |
+| **MCP Tool** | Tool handler input/output contract verification | Vitest + mock DB | `src/mcp/tests/codebase-index/mcp-tools.integration.*.test.ts` |
 
 ### Test Files
 
-| Test File                   | Tests                                                                                                              | Coverage Target |
+| Test File | Tests | Coverage Target |
 | :-------------------------- | :----------------------------------------------------------------------------------------------------------------- | :-------------- |
-| `codebase-*.entity.test.ts` | CRUD for files, symbols, relations; bulk insert; search queries; cascade deletes                                   | 90%+            |
-| `file-discovery.test.ts`    | Directory walking, `.gitignore` parsing, binary detection, symlink handling, size limits                           | 95%+            |
-| `parser.*.test.ts`          | tree-sitter initialization, symbol extraction per kind, doc comment extraction, signature building, error recovery | 90%+            |
-| `tools.test.ts`             | Tool handler validity, input validation, error cases, response formatting                                          | 90%+            |
+| `codebase-*.entity.test.ts` | CRUD for files, symbols, relations; bulk insert; search queries; cascade deletes | 90%+ |
+| `file-discovery.test.ts` | Directory walking, `.gitignore` parsing, binary detection, symlink handling, size limits | 95%+ |
+| `parser.*.test.ts` | tree-sitter initialization, symbol extraction per kind, doc comment extraction, signature building, error recovery | 90%+ |
+| `tools.test.ts` | Tool handler validity, input validation, error cases, response formatting | 90%+ |
 
 ### Fixture Files
 
-| Fixture                  | Purpose                                                  |
+| Fixture | Purpose |
 | :----------------------- | :------------------------------------------------------- |
-| `sample-class.ts`        | Class with methods, constructor, properties, decorators  |
-| `sample-function.ts`     | Functions with params, return types, overloads, generics |
-| `sample-interface.ts`    | Interface with methods, properties, generics, extends    |
-| `sample-type.ts`         | Type aliases, unions, intersections, mapped types        |
-| `sample-enum.ts`         | Numeric, string, and const enums                         |
-| `sample-exports.ts`      | Named, default, and re-exports                           |
-| `sample-syntax-error.ts` | File with syntax error (tests error recovery)            |
-| `sample-empty.ts`        | Empty file (tests edge case)                             |
+| `sample-class.ts` | Class with methods, constructor, properties, decorators |
+| `sample-function.ts` | Functions with params, return types, overloads, generics |
+| `sample-interface.ts` | Interface with methods, properties, generics, extends |
+| `sample-type.ts` | Type aliases, unions, intersections, mapped types |
+| `sample-enum.ts` | Numeric, string, and const enums |
+| `sample-exports.ts` | Named, default, and re-exports |
+| `sample-syntax-error.ts` | File with syntax error (tests error recovery) |
+| `sample-empty.ts` | Empty file (tests edge case) |
 
 ### Key Test Scenarios
 
-| Scenario                                  | Expected                                        |
+| Scenario | Expected |
 | :---------------------------------------- | :---------------------------------------------- |
-| Index a project with 100 files            | All files indexed within 5 seconds              |
-| Search by exact name                      | Returns 1 result with correct metadata          |
-| Search by prefix                          | Returns all symbols starting with prefix        |
-| Search by substring                       | Returns all symbols containing substring        |
-| Filter by kind                            | Only symbols of specified kind returned         |
-| Get symbols for non-existent file         | Returns error                                   |
-| Index same project twice (no changes)     | Idempotent: same symbols, <2s second run        |
-| Index with `.gitignore` excluding `dist/` | No files from `dist/` appear                    |
-| Parse file with syntax error              | Partial symbols extracted; file marked `failed` |
-| Parse binary/too-large file               | File skipped with reason                        |
-| Concurrent index calls                    | Second call returns 409 status                  |
+| Index a project with 100 files | All files indexed within 5 seconds |
+| Search by exact name | Returns 1 result with correct metadata |
+| Search by prefix | Returns all symbols starting with prefix |
+| Search by substring | Returns all symbols containing substring |
+| Filter by kind | Only symbols of specified kind returned |
+| Get symbols for non-existent file | Returns error |
+| Index same project twice (no changes) | Idempotent: same symbols, <2s second run |
+| Index with `.gitignore` excluding `dist/` | No files from `dist/` appear |
+| Parse file with syntax error | Partial symbols extracted; file marked `failed` |
+| Parse binary/too-large file | File skipped with reason |
+| Concurrent index calls | Second call returns 409 status |
 
 ---
 
@@ -671,10 +671,10 @@ These are the only new runtime dependencies. All other dependencies (SQLite, Zod
 
 tree-sitter grammar WASM files must be loadable at runtime. Two approaches:
 
-| Approach                                            | Pros                           | Cons                                               |
+| Approach | Pros | Cons |
 | :-------------------------------------------------- | :----------------------------- | :------------------------------------------------- |
 | **npm package** (grammars ship WASM in npm package) | Standard, automatic versioning | WASM files may be large; bundled in `node_modules` |
-| **Download at install time**                        | Lighter `node_modules`         | Requires postinstall script; network access needed |
+| **Download at install time** | Lighter `node_modules` | Requires postinstall script; network access needed |
 
 **Recommendation**: Use npm packages (the grammars are published as npm packages with WASM included). WASM files are loaded via `fs.readFileSync()` from `node_modules` path.
 
@@ -684,20 +684,20 @@ tree-sitter grammar WASM files must be loadable at runtime. Two approaches:
 
 ### CI/CD Impact
 
-| Concern        | Impact                                                          |
+| Concern | Impact |
 | :------------- | :-------------------------------------------------------------- |
-| Test duration  | Parser tests add ~30s per CI run (WASM initialization overhead) |
-| Build size     | Additional ~5MB from WASM grammar files in `dist/`              |
-| Native modules | None — WASM only, no native compilation                         |
-| CI caching     | WASM files cacheable via npm cache                              |
+| Test duration | Parser tests add ~30s per CI run (WASM initialization overhead) |
+| Build size | Additional ~5MB from WASM grammar files in `dist/` |
+| Native modules | None — WASM only, no native compilation |
+| CI caching | WASM files cacheable via npm cache |
 
 ### Rollback Strategy
 
-| Scenario                                    | Rollback Action                                                                 | Data Loss?                                              |
+| Scenario | Rollback Action | Data Loss? |
 | :------------------------------------------ | :------------------------------------------------------------------------------ | :------------------------------------------------------ |
-| Schema migration v3 breaks existing install | Revert code; set `_schema_version` back to 2; DROP 4 codebase tables (if empty) | None (codebase tables are empty if feature not used)    |
-| Index tool causes MCP server crash          | Remove codebase-index module; pin previous version                              | Index data is lost; memory/task/standard data untouched |
-| Performance regression from indexes         | DROP individual indexes; tune query patterns                                    | None                                                    |
+| Schema migration v3 breaks existing install | Revert code; set `_schema_version` back to 2; DROP 4 codebase tables (if empty) | None (codebase tables are empty if feature not used) |
+| Index tool causes MCP server crash | Remove codebase-index module; pin previous version | Index data is lost; memory/task/standard data untouched |
+| Performance regression from indexes | DROP individual indexes; tune query patterns | None |
 
 ### Backward Compatibility
 
@@ -710,14 +710,14 @@ tree-sitter grammar WASM files must be loadable at runtime. Two approaches:
 
 ## Related Documents
 
-| Document                         | Location                                                 |
+| Document | Location |
 | :------------------------------- | :------------------------------------------------------- |
-| Business Requirements            | `brd.md`                                                 |
-| Product Requirements             | `prd.md`                                                 |
-| Functional Specification         | `fsd.md`                                                 |
-| Architecture Design              | `./design-architecture.md`                               |
-| API Contracts                    | `../../api/codebase-index/api-codebase.md`               |
-| Domain Model                     | `./design-domain.md`                                     |
-| Database Schema                  | `./design-schema.md`                                     |
+| Business Requirements | `brd.md` |
+| Product Requirements | `prd.md` |
+| Functional Specification | `fsd.md` |
+| Architecture Design | `./design-architecture.md` |
+| API Contracts | `../../api/codebase-index/api-codebase.md` |
+| Domain Model | `./design-domain.md` |
+| Database Schema | `./design-schema.md` |
 | ADR-002 (Architecture Decisions) | `../../../../design/decisions/adr-002-codebase-index.md` |
-| Overall Architecture             | `../../design/architecture/architecture.md`              |
+| Overall Architecture | `../../design/architecture/architecture.md` |

@@ -13,24 +13,24 @@
 
 ## Matrix
 
-| ID       | Scenario                                                         | Input                                                                                                                       | Expected                                                                                                                                          | Type     |
+| ID | Scenario | Input | Expected | Type |
 | :------- | :--------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------ | :------- |
-| HND-C-01 | Create handoff for unfinished work                               | `handoff-write{task_code:"TASK-001",from_agent:"backend",to_agent:"frontend",summary:"Need UI for auth screen",owner,repo}` | Handoff row with `status:"pending"`, `expires_at` set (bounded TTL), persisted                                                                    | positive |
-| HND-C-02 | Recipient accepts handoff                                        | `handoff-write{id:"<id>",status:"accepted"}` (UPDATE mode)                                                                  | `status:"accepted"`; `updated_at` bumped; `accepted_at` recorded                                                                                  | positive |
-| HND-C-03 | Recipient rejects handoff                                        | `handoff-write{id:"<id>",status:"rejected"}`                                                                                | `status:"rejected"`; task remains claimable by others; no claim created implicitly                                                                | positive |
-| HND-C-04 | `handoff-read` filtered by `to_agent`                            | `handoff-read{to_agent:"frontend",owner,repo}`                                                                              | Returns only handoffs addressed to `frontend`; broadcast handoffs (`to_agent` null) handled per contract                                          | positive |
-| HND-C-05 | Claim after handoff accepted                                     | Create handoff → recipient `claim-manage{task_code:"TASK-001",agent:"frontend"}`                                            | Task `in_progress` with `agent:"frontend"`; handoff can be marked `accepted`                                                                      | positive |
-| HND-C-06 | Task completion auto-expires linked handoffs plus releases claim | `task-write{code:"TASK-001",status:"completed"}` after handoff created plus claim held                                      | Linked handoffs `expired`; claim released (inactive); no orphan                                                                                   | positive |
-| HND-C-07 | List pending handoffs with pagination                            | Seed 15 pending handoffs; `handoff-read{status:"pending",limit:5,offset:5,owner,repo}`                                      | Exactly 5 rows at offset 5; `total` reflects full count                                                                                           | positive |
-| HND-C-08 | Explicit expired-by-time filtered by `active_only`               | Handoff with `expires_at` in the past; list with default `active_only:true` vs `active_only:false`                          | Pending view excludes expired; `status:"expired"` includes it; `active_only:false` includes all                                                   | positive |
-| HND-C-09 | Create handoff without `summary` rejected                        | `handoff-write{task_code:"TASK-001",from_agent:"a",to_agent:"b"}` (no `summary`)                                            | `VALIDATION_ERROR`; `details` cites `summary` minLength 1                                                                                         | negative |
-| HND-C-10 | Create handoff without `from_agent` rejected                     | `handoff-write{task_code:"TASK-001",to_agent:"b",summary:"Need help"}` (no `from_agent`)                                    | `VALIDATION_ERROR`; `details` cites `from_agent` required                                                                                         | negative |
-| HND-C-11 | Accept non-existent handoff rejected                             | `handoff-write{id:"00000000-0000-0000-0000-000000000000",status:"accepted"}`                                                | `NOT_FOUND` envelope (`code:"NOT_FOUND"`)                                                                                                         | negative |
-| HND-C-12 | Double-accept idempotency or conflict                            | Two concurrent `handoff-write{id,status:"accepted"}` for same handoff                                                       | One succeeds; second is idempotent or `CONFLICT`; no duplicate accept row                                                                         | negative |
-| HND-C-13 | Injection in `summary` stored safely                             | `summary:"\"; DROP TABLE handoffs; --"`                                                                                     | Stored verbatim; no SQL error; table intact; `handoff-read` returns verbatim                                                                      | security |
-| HND-C-14 | Scope tampering: handoff not visible cross-owner                 | Handoff in `(vheins, app)` queried via `handoff-read{owner:"other",repo:"app"}`                                             | Not returned; `total:0` (no leakage; handoffs are always repo-scoped, no `is_global`)                                                             | security |
-| HND-C-15 | Chaos: many concurrent handoffs for same task                    | 20 parallel `handoff-write` for same `task_code` with different `to_agent`                                                  | All 20 inserted with unique `id`; no duplicate-id race; list consistent                                                                           | chaos    |
-| HND-C-16 | Chaos: complete races with handoff accept                        | Parallel `task-write{code:"TASK-001",status:"completed"}` plus `handoff-write{id,status:"accepted"}`                        | No WAL deadlock; completion wins and handoffs end `expired` (or accept-then-expire); store consistent; `WAL_CHECKPOINT_INTERVAL_MS=10000` honored | chaos    |
+| HND-C-01 | Create handoff for unfinished work | `handoff-write{task_code:"TASK-001",from_agent:"backend",to_agent:"frontend",summary:"Need UI for auth screen",owner,repo}` | Handoff row with `status:"pending"`, `expires_at` set (bounded TTL), persisted | positive |
+| HND-C-02 | Recipient accepts handoff | `handoff-write{id:"<id>",status:"accepted"}` (UPDATE mode) | `status:"accepted"`; `updated_at` bumped; `accepted_at` recorded | positive |
+| HND-C-03 | Recipient rejects handoff | `handoff-write{id:"<id>",status:"rejected"}` | `status:"rejected"`; task remains claimable by others; no claim created implicitly | positive |
+| HND-C-04 | `handoff-read` filtered by `to_agent` | `handoff-read{to_agent:"frontend",owner,repo}` | Returns only handoffs addressed to `frontend`; broadcast handoffs (`to_agent` null) handled per contract | positive |
+| HND-C-05 | Claim after handoff accepted | Create handoff → recipient `claim-manage{task_code:"TASK-001",agent:"frontend"}` | Task `in_progress` with `agent:"frontend"`; handoff can be marked `accepted` | positive |
+| HND-C-06 | Task completion auto-expires linked handoffs plus releases claim | `task-write{code:"TASK-001",status:"completed"}` after handoff created plus claim held | Linked handoffs `expired`; claim released (inactive); no orphan | positive |
+| HND-C-07 | List pending handoffs with pagination | Seed 15 pending handoffs; `handoff-read{status:"pending",limit:5,offset:5,owner,repo}` | Exactly 5 rows at offset 5; `total` reflects full count | positive |
+| HND-C-08 | Explicit expired-by-time filtered by `active_only` | Handoff with `expires_at` in the past; list with default `active_only:true` vs `active_only:false` | Pending view excludes expired; `status:"expired"` includes it; `active_only:false` includes all | positive |
+| HND-C-09 | Create handoff without `summary` rejected | `handoff-write{task_code:"TASK-001",from_agent:"a",to_agent:"b"}` (no `summary`) | `VALIDATION_ERROR`; `details` cites `summary` minLength 1 | negative |
+| HND-C-10 | Create handoff without `from_agent` rejected | `handoff-write{task_code:"TASK-001",to_agent:"b",summary:"Need help"}` (no `from_agent`) | `VALIDATION_ERROR`; `details` cites `from_agent` required | negative |
+| HND-C-11 | Accept non-existent handoff rejected | `handoff-write{id:"00000000-0000-0000-0000-000000000000",status:"accepted"}` | `NOT_FOUND` envelope (`code:"NOT_FOUND"`) | negative |
+| HND-C-12 | Double-accept idempotency or conflict | Two concurrent `handoff-write{id,status:"accepted"}` for same handoff | One succeeds; second is idempotent or `CONFLICT`; no duplicate accept row | negative |
+| HND-C-13 | Injection in `summary` stored safely | `summary:"\"; DROP TABLE handoffs; --"` | Stored verbatim; no SQL error; table intact; `handoff-read` returns verbatim | security |
+| HND-C-14 | Scope tampering: handoff not visible cross-owner | Handoff in `(vheins, app)` queried via `handoff-read{owner:"other",repo:"app"}` | Not returned; `total:0` (no leakage; handoffs are always repo-scoped, no `is_global`) | security |
+| HND-C-15 | Chaos: many concurrent handoffs for same task | 20 parallel `handoff-write` for same `task_code` with different `to_agent` | All 20 inserted with unique `id`; no duplicate-id race; list consistent | chaos |
+| HND-C-16 | Chaos: complete races with handoff accept | Parallel `task-write{code:"TASK-001",status:"completed"}` plus `handoff-write{id,status:"accepted"}` | No WAL deadlock; completion wins and handoffs end `expired` (or accept-then-expire); store consistent; `WAL_CHECKPOINT_INTERVAL_MS=10000` honored | chaos |
 
 ## Helpers
 
@@ -42,12 +42,12 @@
 
 ## Environment
 
-| Variable                     | Default | Relevance                                                                          |
+| Variable | Default | Relevance |
 | :--------------------------- | :------ | :--------------------------------------------------------------------------------- |
 | `WAL_CHECKPOINT_INTERVAL_MS` | `10000` | WAL checkpoint cadence; HND-C-16 concurrent complete plus accept must not deadlock |
-| `ACTION_LOG_MAX_ROWS`        | `10000` | Audit log cap; handoff status transitions may emit log rows                        |
-| `MCP_RUNTIME_PROFILE`        | `full`  | Handoffs behave identically across all profiles; no profile-gated logic            |
-| `DEFAULT_BATCH_SIZE`         | `100`   | Rows per DB transaction for bulk handoff seeding                                   |
+| `ACTION_LOG_MAX_ROWS` | `10000` | Audit log cap; handoff status transitions may emit log rows |
+| `MCP_RUNTIME_PROFILE` | `full` | Handoffs behave identically across all profiles; no profile-gated logic |
+| `DEFAULT_BATCH_SIZE` | `100` | Rows per DB transaction for bulk handoff seeding |
 
 ## Notes
 

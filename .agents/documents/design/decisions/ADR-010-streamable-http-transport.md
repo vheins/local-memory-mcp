@@ -22,14 +22,14 @@ The HTTP endpoint is `/mcp` by default. The transport validates the request path
 
 ## Configuration Contract
 
-| Variable                  | Default     | Purpose                                                                    |
+| Variable | Default | Purpose |
 | :------------------------ | :---------- | :------------------------------------------------------------------------- |
-| `MCP_TRANSPORT`           | `stdio`     | Selects `stdio` or `http`; invalid values fail fast.                       |
-| `MCP_HTTP_PORT`           | `3457`      | HTTP listen port.                                                          |
-| `MCP_HTTP_HOST`           | `127.0.0.1` | HTTP bind host; loopback by default.                                       |
-| `MCP_HTTP_PATH`           | `/mcp`      | MCP endpoint path; normalized to one leading slash.                        |
-| `MCP_HTTP_TOKEN`          | unset       | Bearer token required for HTTP unless insecure mode is explicitly enabled. |
-| `MCP_HTTP_ALLOW_INSECURE` | `false`     | Local-development escape hatch that permits an unauthenticated listener.   |
+| `MCP_TRANSPORT` | `stdio` | Selects `stdio` or `http`; invalid values fail fast. |
+| `MCP_HTTP_PORT` | `3457` | HTTP listen port. |
+| `MCP_HTTP_HOST` | `127.0.0.1` | HTTP bind host; loopback by default. |
+| `MCP_HTTP_PATH` | `/mcp` | MCP endpoint path; normalized to one leading slash. |
+| `MCP_HTTP_TOKEN` | unset | Bearer token required for HTTP unless insecure mode is explicitly enabled. |
+| `MCP_HTTP_ALLOW_INSECURE` | `false` | Local-development escape hatch that permits an unauthenticated listener. |
 
 HTTP startup refuses to start when `MCP_HTTP_TOKEN` is absent and `MCP_HTTP_ALLOW_INSECURE` is not `true`. Stdio does not require the HTTP token.
 

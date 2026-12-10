@@ -26,14 +26,14 @@ See [Architecture](../design/architecture/architecture.md) · [DB schema](../des
 
 ## 4. Tech Stack
 
-| Layer       | Choice                                                          |
+| Layer | Choice |
 | :---------- | :-------------------------------------------------------------- |
-| Language    | TypeScript, Node 22 (CI pin), `tsup` + `vite`, `svelte-check`   |
-| Persistence | SQLite `better-sqlite3` (FTS5, WAL) — single `memory.db`        |
-| Embeddings  | `@xenova/transformers` `all-MiniLM-L6-v2` (384-dim, ONNX, lazy) |
-| Frontend    | Svelte 5 + Vite, Express 5                                      |
-| Parsing     | `web-tree-sitter` WASM (`dist/grammars/*.wasm`)                 |
-| Protocol    | MCP SDK (stdio), Zod v4 validation, Vitest 4 (`forks` pool)     |
+| Language | TypeScript, Node 22 (CI pin), `tsup` + `vite`, `svelte-check` |
+| Persistence | SQLite `better-sqlite3` (FTS5, WAL) — single `memory.db` |
+| Embeddings | `@xenova/transformers` `all-MiniLM-L6-v2` (384-dim, ONNX, lazy) |
+| Frontend | Svelte 5 + Vite, Express 5 |
+| Parsing | `web-tree-sitter` WASM (`dist/grammars/*.wasm`) |
+| Protocol | MCP SDK (stdio), Zod v4 validation, Vitest 4 (`forks` pool) |
 
 ## 5. Roadmap
 
@@ -42,11 +42,11 @@ See [Architecture](../design/architecture/architecture.md) · [DB schema](../des
 
 ## 6. Risks & Mitigations
 
-| Risk                                                                       | Mitigation                                                                                                            |
+| Risk | Mitigation |
 | :------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------- |
-| Perf flakes (`indexing-service autoIndexIfStale` timing, queue contention) | BUSY-as-transient + jittered backoff, chunked backfill/cleanup (v0.40.0); known flake documented in AGENTS.md         |
-| Docs drift (tool count, KG MCP tools, DB path)                             | Verified-vs-implementation banners in `architecture.md`/`brd.md`; G3 doc-sync gate                                    |
-| SQLite-only (no horizontal scale, WAL lock)                                | `BEGIN IMMEDIATE`, `proper-lockfile` WriteLock, `busy_timeout` 5s; single-host scope is intentional (ADR-001/ADR-008) |
+| Perf flakes (`indexing-service autoIndexIfStale` timing, queue contention) | BUSY-as-transient + jittered backoff, chunked backfill/cleanup (v0.40.0); known flake documented in AGENTS.md |
+| Docs drift (tool count, KG MCP tools, DB path) | Verified-vs-implementation banners in `architecture.md`/`brd.md`; G3 doc-sync gate |
+| SQLite-only (no horizontal scale, WAL lock) | `BEGIN IMMEDIATE`, `proper-lockfile` WriteLock, `busy_timeout` 5s; single-host scope is intentional (ADR-001/ADR-008) |
 
 ## 7. Next Steps
 

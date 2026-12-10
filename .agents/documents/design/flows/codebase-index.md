@@ -150,14 +150,14 @@ stateDiagram-v2
 
 **Index Status States:**
 
-| State        | Indicator                       | Description                                                   |
+| State | Indicator | Description |
 | :----------- | :------------------------------ | :------------------------------------------------------------ |
-| **Idle**     | Gray dot                        | Index exists and is up-to-date. No scan in progress.          |
-| **Indexing** | Blue pulsing dot + progress bar | Actively scanning files and extracting symbols.               |
-| **Complete** | Green checkmark                 | Index finished successfully with last-indexed timestamp.      |
-| **Partial**  | Yellow half-circle              | Some files updated via incremental scan.                      |
-| **Stale**    | Orange exclamation              | Files changed on disk since last index; re-index recommended. |
-| **Error**    | Red X                           | Indexing failed; count of errors shown.                       |
+| **Idle** | Gray dot | Index exists and is up-to-date. No scan in progress. |
+| **Indexing** | Blue pulsing dot + progress bar | Actively scanning files and extracting symbols. |
+| **Complete** | Green checkmark | Index finished successfully with last-indexed timestamp. |
+| **Partial** | Yellow half-circle | Some files updated via incremental scan. |
+| **Stale** | Orange exclamation | Files changed on disk since last index; re-index recommended. |
+| **Error** | Red X | Indexing failed; count of errors shown. |
 
 **Key UX Decisions:**
 

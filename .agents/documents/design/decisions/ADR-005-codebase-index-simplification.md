@@ -30,29 +30,29 @@ This domain is dominated by read operations (6 of 7 tools). Only `index_reposito
 
 ### New Tools
 
-| Tool             | Covers                                                                                | Estimated Schema        |
+| Tool | Covers | Estimated Schema |
 | ---------------- | ------------------------------------------------------------------------------------- | ----------------------- |
-| `codebase-index` | index_repository + index_status                                                       | ~450 chars              |
-| `codebase-read`  | search_symbols + codebase_search + trace_symbol + get_file_symbols + get_architecture | ~1,100 chars            |
-| **Total**        | **from 7 tools / 2,789 chars**                                                        | **~1,550 chars (-44%)** |
+| `codebase-index` | index_repository + index_status | ~450 chars |
+| `codebase-read` | search_symbols + codebase_search + trace_symbol + get_file_symbols + get_architecture | ~1,100 chars |
+| **Total** | **from 7 tools / 2,789 chars** | **~1,550 chars (-44%)** |
 
 ### Auto-infer Rules
 
 #### `codebase-index`
 
-| Input                          | Detect        | Action                               |
+| Input | Detect | Action |
 | ------------------------------ | ------------- | ------------------------------------ |
-| `repoPath` + `repo`            | Path provided | **Index** — trigger tree-sitter scan |
-| `repo` only (without repoPath) | Repo only     | **Status** — check freshness + count |
+| `repoPath` + `repo` | Path provided | **Index** — trigger tree-sitter scan |
+| `repo` only (without repoPath) | Repo only | **Status** — check freshness + count |
 
 #### `codebase-read`
 
-| Input                          | Mental Model Agent                              | Action                                                |
+| Input | Mental Model Agent | Action |
 | ------------------------------ | ----------------------------------------------- | ----------------------------------------------------- |
-| `name: "UserService"`          | "I know the symbol name"                        | **Trace** — definition + references + export chain    |
-| `query: "find login function"` | "I want to search for something"                | **Search** — unified ranking + NL search              |
-| `filePath: "src/auth.ts"`      | "I want to see the file contents"               | **File symbols** — all symbols in the file            |
-| (nothing)                      | "What does this project's structure look like?" | **Architecture** — tree overview + language breakdown |
+| `name: "UserService"` | "I know the symbol name" | **Trace** — definition + references + export chain |
+| `query: "find login function"` | "I want to search for something" | **Search** — unified ranking + NL search |
+| `filePath: "src/auth.ts"` | "I want to see the file contents" | **File symbols** — all symbols in the file |
+| (nothing) | "What does this project's structure look like?" | **Architecture** — tree overview + language breakdown |
 
 ### `codebase-read` Schema
 

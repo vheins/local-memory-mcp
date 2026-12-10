@@ -45,41 +45,41 @@ Problems:
 
 #### `task-write`
 
-| Input                             | Detect                 | Action                                                                                                   |
+| Input | Detect | Action |
 | --------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------- |
-| `tasks: [...]`                    | Array present          | **Bulk** — each item inferred on its own (create if phase+title+desc present, update if id/code present) |
-| `interactive: true`               | Flag present           | **Elicitation** — form asks the user via sampling                                                        |
-| `phase` + `title` + `description` | Create fields complete | **Single create**                                                                                        |
-| `code` + `phase`+`title`+`desc`   | Code + create fields   | **Create with custom code**                                                                              |
-| `id` (without phase/title/desc)   | UUID                   | **Update by UUID**                                                                                       |
-| `code` (without phase/title/desc) | Code                   | **Update by code**                                                                                       |
+| `tasks: [...]` | Array present | **Bulk** — each item inferred on its own (create if phase+title+desc present, update if id/code present) |
+| `interactive: true` | Flag present | **Elicitation** — form asks the user via sampling |
+| `phase` + `title` + `description` | Create fields complete | **Single create** |
+| `code` + `phase`+`title`+`desc` | Code + create fields | **Create with custom code** |
+| `id` (without phase/title/desc) | UUID | **Update by UUID** |
+| `code` (without phase/title/desc) | Code | **Update by code** |
 
 #### `task-read`
 
-| Input           | Detect            | Action                                                          |
+| Input | Detect | Action |
 | --------------- | ----------------- | --------------------------------------------------------------- |
-| `id` / `code`   | Single identifier | **Detail single** — full task + comments + children             |
-| `ids` / `codes` | Array identifier  | **Detail bulk** — array of full tasks                           |
-| `query`         | Query string      | **Search** — search by title/description/code                   |
-| (rest)          | Fallback          | **List** — filter by status/phase, default: backlog+in_progress |
+| `id` / `code` | Single identifier | **Detail single** — full task + comments + children |
+| `ids` / `codes` | Array identifier | **Detail bulk** — array of full tasks |
+| `query` | Query string | **Search** — search by title/description/code |
+| (rest) | Fallback | **List** — filter by status/phase, default: backlog+in_progress |
 
 #### `task-delete`
 
-| Input   | Detect     | Action             |
+| Input | Detect | Action |
 | ------- | ---------- | ------------------ |
-| `id`    | UUID       | **Single by UUID** |
-| `code`  | Code       | **Single by code** |
-| `ids`   | Array UUID | **Bulk by UUID**   |
-| `codes` | Array code | **Bulk by codes**  |
+| `id` | UUID | **Single by UUID** |
+| `code` | Code | **Single by code** |
+| `ids` | Array UUID | **Bulk by UUID** |
+| `codes` | Array code | **Bulk by codes** |
 
 ### Schema Size Estimation
 
-| New Tool      | Covers                               | Estimated Schema |
+| New Tool | Covers | Estimated Schema |
 | ------------- | ------------------------------------ | ---------------- |
-| `task-write`  | create + update + interactive        | ~3,000 chars     |
-| `task-read`   | list + search + detail + detail bulk | ~1,100 chars     |
-| `task-delete` | single + bulk by id/code             | ~600 chars       |
-| **Total**     |                                      | **~4,700 chars** |
+| `task-write` | create + update + interactive | ~3,000 chars |
+| `task-read` | list + search + detail + detail bulk | ~1,100 chars |
+| `task-delete` | single + bulk by id/code | ~600 chars |
+| **Total** |  | **~4,700 chars** |
 
 ## Consequences
 

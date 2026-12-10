@@ -57,16 +57,16 @@ Make every table that supports global carry `repo TEXT NOT NULL` + `is_global IN
 
 ### 2. Which tables allow global vs must-be-scoped
 
-| Table(s)                                                                                                 |     Allows `is_global = 1`     | Rationale                                                                                                                             |
+| Table(s) | Allows `is_global = 1` | Rationale |
 | -------------------------------------------------------------------------------------------------------- | :----------------------------: | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `memories`                                                                                               |            **Yes**             | Cross-repo knowledge; stored `repo NOT NULL` + `is_global`. Reads include globals when owner is present (`search.ts` / `queries.ts`). |
-| `coding_standards`                                                                                       |            **Yes**             | Cross-repo norms; currently `repo TEXT` nullable + `is_global`. Target: `repo NOT NULL` + `is_global` (deferred migration).           |
-| `tasks`                                                                                                  |             **No**             | Execution-scoped; must be addressable by `(owner, repo, task_code)` uniqueness (`idx_tasks_code_owner_repo`). No `is_global` column.  |
-| `task_comments`                                                                                          |             **No**             | Child of `tasks` (`task_id` FK); inherits task scope. `owner` present for audit display only.                                         |
-| `observations` / `entities` / `relations`                                                                |   **No** (KG is repo-scoped)   | `entities` is now `(name, repo)` PK per v33 (`v33-kg-repo-identity.ts`); every helper scopes on `repo`. No global KG.                 |
-| `exploration_observations`                                                                               |             **No**             | Per-repo exploration evidence; scoped on `repo`.                                                                                      |
-| `reuse_telemetry` / `action_log` / `queue_jobs` / `memory_vectors` / `task_vectors` / `standard_vectors` |             **No**             | Telemetry, audit, and queue state are per-repo (or per-entity); never global.                                                         |
-| `codebase_files` / `codebase_symbols` / `codebase_references`                                            | **N/A** (repo-keyed by design) | No `owner` column; isolation out-of-scope (see §3).                                                                                   |
+| `memories` | **Yes** | Cross-repo knowledge; stored `repo NOT NULL` + `is_global`. Reads include globals when owner is present (`search.ts` / `queries.ts`). |
+| `coding_standards` | **Yes** | Cross-repo norms; currently `repo TEXT` nullable + `is_global`. Target: `repo NOT NULL` + `is_global` (deferred migration). |
+| `tasks` | **No** | Execution-scoped; must be addressable by `(owner, repo, task_code)` uniqueness (`idx_tasks_code_owner_repo`). No `is_global` column. |
+| `task_comments` | **No** | Child of `tasks` (`task_id` FK); inherits task scope. `owner` present for audit display only. |
+| `observations` / `entities` / `relations` | **No** (KG is repo-scoped) | `entities` is now `(name, repo)` PK per v33 (`v33-kg-repo-identity.ts`); every helper scopes on `repo`. No global KG. |
+| `exploration_observations` | **No** | Per-repo exploration evidence; scoped on `repo`. |
+| `reuse_telemetry` / `action_log` / `queue_jobs` / `memory_vectors` / `task_vectors` / `standard_vectors` | **No** | Telemetry, audit, and queue state are per-repo (or per-entity); never global. |
+| `codebase_files` / `codebase_symbols` / `codebase_references` | **N/A** (repo-keyed by design) | No `owner` column; isolation out-of-scope (see §3). |
 
 ### 3. Unified representation
 

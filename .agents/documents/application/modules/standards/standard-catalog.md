@@ -10,14 +10,14 @@ Unlike memories (episodic, TTL-bounded), standards are durable contracts — the
 
 ## 2. User Stories
 
-| #   | As a ...            | I want ...                                                                                | So that ...                                                       |
+| # | As a ... | I want ... | So that ... |
 | --- | ------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| 1   | Agent (S1 hydrate)  | to call `standard-read(query:"svelte runes")` and get ranked normative rules              | I implement against the catalog, not assumptions                  |
-| 2   | Agent (end of task) | to persist a newly surfaced convention via `standard-write(name, content, tags)`          | Future agents benefit from what I learned                         |
-| 3   | Maintainer          | to group standards hierarchically via `parent_id`                                         | Related rules (e.g., "Svelte" → "Runes" → "Effect") are navigable |
-| 4   | Maintainer          | to scope a standard to `language:typescript` + `stack:svelte` + `folder:src/dashboard/ui` | Rules apply only where relevant                                   |
-| 5   | Reviewer            | to deprecate a superseded standard via `standard-write(id, status=deprecated)`            | Stale rules are visible but not enforced                          |
-| 6   | Dashboard user      | to browse the catalog with filters and see `is_global` broadcast                          | I audit cross-repo vs scoped rules                                |
+| 1 | Agent (S1 hydrate) | to call `standard-read(query:"svelte runes")` and get ranked normative rules | I implement against the catalog, not assumptions |
+| 2 | Agent (end of task) | to persist a newly surfaced convention via `standard-write(name, content, tags)` | Future agents benefit from what I learned |
+| 3 | Maintainer | to group standards hierarchically via `parent_id` | Related rules (e.g., "Svelte" → "Runes" → "Effect") are navigable |
+| 4 | Maintainer | to scope a standard to `language:typescript` + `stack:svelte` + `folder:src/dashboard/ui` | Rules apply only where relevant |
+| 5 | Reviewer | to deprecate a superseded standard via `standard-write(id, status=deprecated)` | Stale rules are visible but not enforced |
+| 6 | Dashboard user | to browse the catalog with filters and see `is_global` broadcast | I audit cross-repo vs scoped rules |
 
 ## 3. Business Logic (Pseudocode)
 
@@ -135,15 +135,15 @@ Indexes: `idx_standards_scope` on `(scope_owner, scope_repo)`; FTS index on `tit
 
 ## 6. Public Interface
 
-| Tool              | Mode   | Key Params                                                                                                                       | Returns                       |
+| Tool | Mode | Key Params | Returns |
 | :---------------- | :----- | :------------------------------------------------------------------------------------------------------------------------------- | :---------------------------- |
-| `standard-read`   | SEARCH | `query` (+ inline `language:`, `stack:`, `tag:`), `owner`/`repo`, `language`, `stack[]`, `tags[]`, `is_global`, `limit`/`offset` | Ranked `Standard[]` + `total` |
-| `standard-read`   | DETAIL | `id`/`code` or `ids`/`codes` (bulk)                                                                                              | Full `Standard` object(s)     |
-| `standard-read`   | LIST   | (no query/id) + `owner`/`repo`, `limit`/`offset`                                                                                 | Paginated `Standard[]`        |
-| `standard-write`  | CREATE | `name` (3-255), `content` (≥10), `tags` (≥1), `metadata`, optional `language`, `stack[]`, `context`, `parent_id`, `is_global`    | Created `Standard`            |
-| `standard-write`  | UPDATE | `id`/`code` + fields to patch                                                                                                    | Updated `Standard`            |
-| `standard-write`  | BULK   | `standards[]` array                                                                                                              | Per-item results              |
-| `standard-delete` | DELETE | `id`/`code` or `ids`/`codes` (bulk, auto-infers UUID vs code)                                                                    | Deleted ids/codes             |
+| `standard-read` | SEARCH | `query` (+ inline `language:`, `stack:`, `tag:`), `owner`/`repo`, `language`, `stack[]`, `tags[]`, `is_global`, `limit`/`offset` | Ranked `Standard[]` + `total` |
+| `standard-read` | DETAIL | `id`/`code` or `ids`/`codes` (bulk) | Full `Standard` object(s) |
+| `standard-read` | LIST | (no query/id) + `owner`/`repo`, `limit`/`offset` | Paginated `Standard[]` |
+| `standard-write` | CREATE | `name` (3-255), `content` (≥10), `tags` (≥1), `metadata`, optional `language`, `stack[]`, `context`, `parent_id`, `is_global` | Created `Standard` |
+| `standard-write` | UPDATE | `id`/`code` + fields to patch | Updated `Standard` |
+| `standard-write` | BULK | `standards[]` array | Per-item results |
+| `standard-delete` | DELETE | `id`/`code` or `ids`/`codes` (bulk, auto-infers UUID vs code) | Deleted ids/codes |
 
 Inline tags: `language:typescript`, `stack:svelte`, `tag:a11y,perf` — unknown keys remain free-text.
 
@@ -157,13 +157,13 @@ Inline tags: `language:typescript`, `stack:svelte`, `tag:a11y,perf` — unknown 
 
 ## 8. Limitations
 
-| Limitation                   | Detail                                                | Mitigation                                       |
+| Limitation | Detail | Mitigation |
 | :--------------------------- | :---------------------------------------------------- | :----------------------------------------------- |
-| Semantic lag <1s             | Vectors offloaded; new standards lexical-only briefly | FTS covers immediacy; RRF converges after worker |
-| `minimal` profile no vectors | Semantic enrichment unavailable                       | Lexical search remains functional                |
-| No DB cycle guard            | `parent_id` cycles not rejected at constraint level   | App-layer cycle check on `standard-write`        |
-| Status not enforced          | `deprecated`/`superseded` filtered by caller, not DB  | Filter `status=active` in `standard-read`        |
-| Dashboard repo-merge         | Short `repo` merges owners for display (ADR-008)      | Owner badge per row; MCP for strict isolation    |
+| Semantic lag <1s | Vectors offloaded; new standards lexical-only briefly | FTS covers immediacy; RRF converges after worker |
+| `minimal` profile no vectors | Semantic enrichment unavailable | Lexical search remains functional |
+| No DB cycle guard | `parent_id` cycles not rejected at constraint level | App-layer cycle check on `standard-write` |
+| Status not enforced | `deprecated`/`superseded` filtered by caller, not DB | Filter `status=active` in `standard-read` |
+| Dashboard repo-merge | Short `repo` merges owners for display (ADR-008) | Owner badge per row; MCP for strict isolation |
 
 ## 9. Compliance
 
@@ -186,14 +186,14 @@ Dashboard `Standards` tab (`src/dashboard/ui/src/lib/components/Standard*.svelte
 
 ## 11. Implementation Tasks
 
-| #   | Task                                                                         | Scope                                                           |
+| # | Task | Scope |
 | --- | ---------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| 1   | `coding_standards` + `standard_vectors` tables + migrations + FTS triggers   | `src/mcp/storage/migrations/`, `src/mcp/entities/standard.ts`   |
-| 2   | Embedding queue outbox + worker lease/backoff + backfill cap                 | `src/mcp/services/embedding-queue.ts`                           |
-| 3   | `standard-read` hybrid fusion (RRF) + inline tag extraction                  | `src/mcp/tools/standard.read.ts`, `src/mcp/utils/query-tags.ts` |
-| 4   | `standard-write` create/update/bulk + `parent_id` + `is_global` + validation | `src/mcp/tools/standard.write.ts`                               |
-| 5   | `standard-delete` soft cascade + vector cleanup                              | `src/mcp/tools/standard.delete.ts`                              |
-| 6   | Dashboard standards tab + hierarchy breadcrumbs + search + drawer            | `src/dashboard/ui/src/lib/components/Standard*.svelte`          |
+| 1 | `coding_standards` + `standard_vectors` tables + migrations + FTS triggers | `src/mcp/storage/migrations/`, `src/mcp/entities/standard.ts` |
+| 2 | Embedding queue outbox + worker lease/backoff + backfill cap | `src/mcp/services/embedding-queue.ts` |
+| 3 | `standard-read` hybrid fusion (RRF) + inline tag extraction | `src/mcp/tools/standard.read.ts`, `src/mcp/utils/query-tags.ts` |
+| 4 | `standard-write` create/update/bulk + `parent_id` + `is_global` + validation | `src/mcp/tools/standard.write.ts` |
+| 5 | `standard-delete` soft cascade + vector cleanup | `src/mcp/tools/standard.delete.ts` |
+| 6 | Dashboard standards tab + hierarchy breadcrumbs + search + drawer | `src/dashboard/ui/src/lib/components/Standard*.svelte` |
 
 ## 12. Cross-References
 

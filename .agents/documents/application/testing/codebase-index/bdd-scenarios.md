@@ -200,13 +200,13 @@ Feature: Empty Search Results
 
 ## Scenario Mapping
 
-| Scenario                | Feature(s) | Quality Attribute          |
+| Scenario | Feature(s) | Quality Attribute |
 | :---------------------- | :--------- | :------------------------- |
-| 1. Full index           | M1, M2, M3 | Correctness, Completeness  |
-| 2. Search symbol        | M4         | Relevance, Accuracy        |
-| 3. File symbols         | M5         | Completeness               |
-| 4. Empty directory      | M1         | Robustness                 |
-| 5. Mixed file types     | M1, M2     | Robustness, Error handling |
-| 6. Incremental re-index | S4         | Correctness, Performance   |
-| 7. Large file           | M2         | Robustness, Limits         |
-| 8. No match search      | M4         | UX, Error handling         |
+| 1. Full index | M1, M2, M3 | Correctness, Completeness |
+| 2. Search symbol | M4 | Relevance, Accuracy |
+| 3. File symbols | M5 | Completeness |
+| 4. Empty directory | M1 | Robustness |
+| 5. Mixed file types | M1, M2 | Robustness, Error handling |
+| 6. Incremental re-index | S4 | Correctness, Performance |
+| 7. Large file | M2 | Robustness, Limits |
+| 8. No match search | M4 | UX, Error handling |

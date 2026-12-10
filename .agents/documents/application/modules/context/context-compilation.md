@@ -10,13 +10,13 @@ The feature is exposed as the `agent-context` MCP tool (and conceptually via `me
 
 ## 2. User Stories
 
-| #   | As a ...         | I want ...                                                               | So that ...                                              |
+| # | As a ... | I want ... | So that ... |
 | --- | ---------------- | ------------------------------------------------------------------------ | -------------------------------------------------------- |
-| 1   | Agent (S0)       | to call `agent-context(objective, limit)` and get 7-source fused context | I start hydrated without N tool calls                    |
-| 2   | Agent (mid-task) | to re-call `agent-context` scoped to my active `task_code`               | I stay grounded as task state evolves                    |
-| 3   | Orchestrator     | to get a token-budgeted summary that fits `est_tokens` accounting        | Compilation does not blow the window                     |
-| 4   | Reviewer         | to see which candidates were packed and which were excluded              | Pack allocation (`reuse_telemetry_hourly`) is measurable |
-| 5   | Operator         | to see exploration observations and code pointers alongside tasks        | Cross-cutting context is not siloed                      |
+| 1 | Agent (S0) | to call `agent-context(objective, limit)` and get 7-source fused context | I start hydrated without N tool calls |
+| 2 | Agent (mid-task) | to re-call `agent-context` scoped to my active `task_code` | I stay grounded as task state evolves |
+| 3 | Orchestrator | to get a token-budgeted summary that fits `est_tokens` accounting | Compilation does not blow the window |
+| 4 | Reviewer | to see which candidates were packed and which were excluded | Pack allocation (`reuse_telemetry_hourly`) is measurable |
+| 5 | Operator | to see exploration observations and code pointers alongside tasks | Cross-cutting context is not siloed |
 
 ## 3. Business Logic (Pseudocode)
 
@@ -150,11 +150,11 @@ Budget config: `VECTOR_CANDIDATE_CAP=100` (pool ceiling) with `AGENT_CONTEXT_CAN
 
 ## 6. Public Interface
 
-| Tool / API           | Key Params                                                                                                                                                                                                  | Returns                                                                                                                                                                                                                                            |
+| Tool / API | Key Params | Returns |
 | :------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `agent-context`      | `objective`/`query`, `task_code`, `current_file_path`, `sources[]`, `type_filter`, `owner`/`repo`, `limit`, `include_stale`, `budget{tokens,max_items,code_depth,min_relevance}`, `context_pack_id`, `json` | Compiled block: `context[]` (`source`, `id`, `title`, `text`, `estimated_tokens`), `exclusions[]` (`token_budget`/`item_budget`/`below_relevance`), `estimated_tokens`, `allocation`, plus legacy `memories[]`/`decisions[]`/`tasks[]` projections |
-| `memory-read(recap)` | `owner`/`repo` (no query)                                                                                                                                                                                   | Repo summary + recent activity (subset of agent-context)                                                                                                                                                                                           |
-| `synthesize`         | `query`, `owner`/`repo`                                                                                                                                                                                     | Composite synthesis via MCP sampling (requires client sampling)                                                                                                                                                                                    |
+| `agent-context` | `objective`/`query`, `task_code`, `current_file_path`, `sources[]`, `type_filter`, `owner`/`repo`, `limit`, `include_stale`, `budget{tokens,max_items,code_depth,min_relevance}`, `context_pack_id`, `json` | Compiled block: `context[]` (`source`, `id`, `title`, `text`, `estimated_tokens`), `exclusions[]` (`token_budget`/`item_budget`/`below_relevance`), `estimated_tokens`, `allocation`, plus legacy `memories[]`/`decisions[]`/`tasks[]` projections |
+| `memory-read(recap)` | `owner`/`repo` (no query) | Repo summary + recent activity (subset of agent-context) |
+| `synthesize` | `query`, `owner`/`repo` | Composite synthesis via MCP sampling (requires client sampling) |
 
 Behavior: `agent`/`model` auto-populated from session (`MCP_CLIENT_NAME`/`MCP_MODEL`); `owner`/`repo` inferred from git remote + directory basename unless explicit. An explicit `context_pack_id` caches the response and replays it for identical correlation keys.
 
@@ -168,14 +168,14 @@ Behavior: `agent`/`model` auto-populated from session (`MCP_CLIENT_NAME`/`MCP_MO
 
 ## 8. Limitations
 
-| Limitation                     | Detail                                                                  | Mitigation                                                                      |
+| Limitation | Detail | Mitigation |
 | :----------------------------- | :---------------------------------------------------------------------- | :------------------------------------------------------------------------------ |
-| Budget truncation              | Lowest value-density items dropped once `budget.tokens`/`max_items` hit | Raise `budget.tokens`/`budget.max_items` or call source-specific tools directly |
-| Vectors eventually consistent  | New memories lexical-only until the vector queue drains                 | Keyword (`searchByRepo`) fallback covers the gap                                |
-| Relevance filter can over-trim | `budget.min_relevance > 0` excludes non-critical below-threshold items  | Leave `min_relevance` at 0; pin critical items via `task_code`                  |
-| Codebase repo-keyed            | Index is `repo`-keyed, not `owner/repo`                                 | Pass explicit `repo` to codebase source                                         |
-| Sampling-gated synthesize      | `synthesize` requires client MCP sampling support                       | Fallback to `agent-context` + manual synthesis                                  |
-| Single workspace               | Context compiled for one `owner`/`repo` at a time                       | Re-call per repo for multi-repo tasks                                           |
+| Budget truncation | Lowest value-density items dropped once `budget.tokens`/`max_items` hit | Raise `budget.tokens`/`budget.max_items` or call source-specific tools directly |
+| Vectors eventually consistent | New memories lexical-only until the vector queue drains | Keyword (`searchByRepo`) fallback covers the gap |
+| Relevance filter can over-trim | `budget.min_relevance > 0` excludes non-critical below-threshold items | Leave `min_relevance` at 0; pin critical items via `task_code` |
+| Codebase repo-keyed | Index is `repo`-keyed, not `owner/repo` | Pass explicit `repo` to codebase source |
+| Sampling-gated synthesize | `synthesize` requires client MCP sampling support | Fallback to `agent-context` + manual synthesis |
+| Single workspace | Context compiled for one `owner`/`repo` at a time | Re-call per repo for multi-repo tasks |
 
 ## 9. Compliance
 
@@ -197,14 +197,14 @@ Dashboard `Agent Arena` / `Stats` / `Knowledge Graph` tabs surface compiled cont
 
 ## 11. Implementation Tasks
 
-| #   | Task                                                                          | Scope                                                                                     |
+| # | Task | Scope |
 | --- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| 1   | `agent-context` tool — 7-source fan-out + `rankAndPackContext` + token budget | `src/mcp/tools/agent-context.ts`, `src/mcp/tools/agent-context-compiler.ts`               |
-| 2   | `memory-read` vector + importance blend (keyword fallback)                    | `src/mcp/tools/agent-context.ts`, `src/mcp/storage/vectors.*`, `src/mcp/entities/memory*` |
-| 3   | Observation source + freshness/`include_stale` handling                       | `src/mcp/entities/exploration-observation.ts`, `src/mcp/tools/observation.read.ts`        |
-| 4   | Codebase source integration + reference-graph expansion + cap enforcement     | `src/mcp/tools/agent-context.ts`, `src/mcp/entities/codebase-*.ts`                        |
-| 5   | Reuse telemetry + context-pack caching                                        | `src/mcp/utils/reuse-telemetry.ts`, `src/mcp/entities/reuse-telemetry.ts`                 |
-| 6   | Dashboard arena + KG + stats + code graph views                               | `src/dashboard/services/`, `src/dashboard/ui/src/lib/components/Arena*.svelte`            |
+| 1 | `agent-context` tool — 7-source fan-out + `rankAndPackContext` + token budget | `src/mcp/tools/agent-context.ts`, `src/mcp/tools/agent-context-compiler.ts` |
+| 2 | `memory-read` vector + importance blend (keyword fallback) | `src/mcp/tools/agent-context.ts`, `src/mcp/storage/vectors.*`, `src/mcp/entities/memory*` |
+| 3 | Observation source + freshness/`include_stale` handling | `src/mcp/entities/exploration-observation.ts`, `src/mcp/tools/observation.read.ts` |
+| 4 | Codebase source integration + reference-graph expansion + cap enforcement | `src/mcp/tools/agent-context.ts`, `src/mcp/entities/codebase-*.ts` |
+| 5 | Reuse telemetry + context-pack caching | `src/mcp/utils/reuse-telemetry.ts`, `src/mcp/entities/reuse-telemetry.ts` |
+| 6 | Dashboard arena + KG + stats + code graph views | `src/dashboard/services/`, `src/dashboard/ui/src/lib/components/Arena*.svelte` |
 
 ## 12. Cross-References
 

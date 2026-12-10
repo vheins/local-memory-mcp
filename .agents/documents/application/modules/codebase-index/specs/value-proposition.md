@@ -10,18 +10,18 @@ A persistent, local-only code knowledge graph embedded directly into local-memor
 
 ## vs. codebase-memory-mcp (DeusData)
 
-| Dimension        | codebase-memory-mcp (C)                            | Codebase Index (local-memory-mcp)                                    |
+| Dimension | codebase-memory-mcp (C) | Codebase Index (local-memory-mcp) |
 | ---------------- | -------------------------------------------------- | -------------------------------------------------------------------- |
-| **Language**     | Pure C, compiled binary                            | TypeScript/Node.js (matches project stack)                           |
-| **Storage**      | Separate SQLite at `~/.cache/codebase-memory-mcp/` | Shared SQLite inside local-memory-mcp's existing `memory.db`         |
-| **Integration**  | Standalone MCP server, separate config             | First-class module of local-memory-mcp — one config entry            |
-| **Languages**    | 158 languages (tree-sitter)                        | TypeScript/JavaScript only (MVP) — extendable via tree-sitter        |
-| **Performance**  | 28M LOC / 3 min (C, RAM-first)                     | Slower (Node.js), but adequate for typical TS repos (<500K LOC)      |
-| **LSP**          | Hybrid LSP (10 languages)                          | Phase 2 (LSP integration)                                            |
-| **Distribution** | Static binary, npm, PyPI, Homebrew, etc.           | Ships with local-memory-mcp — `npm install @vheins/local-memory-mcp` |
-| **Graph UI**     | Built-in 3D visualization (Go-based)               | Dashboard tab (Svelte 5) — consistent UX with existing dashboard     |
-| **Cost**         | Free (MIT)                                         | Free (MIT) — no additional dependency                                |
-| **License**      | MIT                                                | MIT                                                                  |
+| **Language** | Pure C, compiled binary | TypeScript/Node.js (matches project stack) |
+| **Storage** | Separate SQLite at `~/.cache/codebase-memory-mcp/` | Shared SQLite inside local-memory-mcp's existing `memory.db` |
+| **Integration** | Standalone MCP server, separate config | First-class module of local-memory-mcp — one config entry |
+| **Languages** | 158 languages (tree-sitter) | TypeScript/JavaScript only (MVP) — extendable via tree-sitter |
+| **Performance** | 28M LOC / 3 min (C, RAM-first) | Slower (Node.js), but adequate for typical TS repos (<500K LOC) |
+| **LSP** | Hybrid LSP (10 languages) | Phase 2 (LSP integration) |
+| **Distribution** | Static binary, npm, PyPI, Homebrew, etc. | Ships with local-memory-mcp — `npm install @vheins/local-memory-mcp` |
+| **Graph UI** | Built-in 3D visualization (Go-based) | Dashboard tab (Svelte 5) — consistent UX with existing dashboard |
+| **Cost** | Free (MIT) | Free (MIT) — no additional dependency |
+| **License** | MIT | MIT |
 
 ### Why NOT just use codebase-memory-mcp?
 
@@ -83,21 +83,21 @@ Users get value from day 1 without configuring anything beyond what local-memory
 
 ## Value to the Project (local-memory-mcp)
 
-| Benefit                    | Impact                                                                                        |
+| Benefit | Impact |
 | -------------------------- | --------------------------------------------------------------------------------------------- |
-| **Market differentiation** | No other local MCP memory server includes built-in code indexing                              |
-| **Ecosystem lock-in**      | Once an agent relies on the code index, switching to a separate tool loses that capability    |
-| **Token economics**        | Dramatically reduces token consumption for agent repos using local-memory-mcp                 |
-| **Completeness**           | local-memory-mcp becomes a full-stack project intelligence platform (memories + tasks + code) |
-| **Adoption driver**        | Code indexing is the #1 requested feature for MCP memory servers                              |
+| **Market differentiation** | No other local MCP memory server includes built-in code indexing |
+| **Ecosystem lock-in** | Once an agent relies on the code index, switching to a separate tool loses that capability |
+| **Token economics** | Dramatically reduces token consumption for agent repos using local-memory-mcp |
+| **Completeness** | local-memory-mcp becomes a full-stack project intelligence platform (memories + tasks + code) |
+| **Adoption driver** | Code indexing is the #1 requested feature for MCP memory servers |
 
 ---
 
 ## Quantified Value (Estimated)
 
-| Metric                            | Without Index      | With Index         | Improvement         |
+| Metric | Without Index | With Index | Improvement |
 | --------------------------------- | ------------------ | ------------------ | ------------------- |
-| Tokens per code query             | ~82K (grep+read)   | ~700 (graph query) | **99.1% reduction** |
-| Agent accuracy (symbol names)     | ~70% (guessed)     | ~100% (resolved)   | **+30%**            |
-| Time to understand new module     | 15-30 min (tokens) | 30-60 sec          | **~20x faster**     |
-| Cross-file change impact (manual) | 5-10 min           | 5-10 sec           | **~60x faster**     |
+| Tokens per code query | ~82K (grep+read) | ~700 (graph query) | **99.1% reduction** |
+| Agent accuracy (symbol names) | ~70% (guessed) | ~100% (resolved) | **+30%** |
+| Time to understand new module | 15-30 min (tokens) | 30-60 sec | **~20x faster** |
+| Cross-file change impact (manual) | 5-10 min | 5-10 sec | **~60x faster** |

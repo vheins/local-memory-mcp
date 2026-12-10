@@ -20,51 +20,51 @@ All codebase data lives in the same `memory.db` database as other application da
 
 ### Benchmarks
 
-| Workload                                | Observed | Target | Notes                                                                                                                                         |
+| Workload | Observed | Target | Notes |
 | :-------------------------------------- | :------- | :----- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
-| **First-time index (1K files)**         | ~1.4s    | <10s   | Historical v0.20 synthetic benchmark with a mock parser (isolated pipeline) — no longer claimed.                                              |
-| **First-time index (10K files)**        | ~30-60s  | <60s   | End-to-end: discover → compare → parse → store → clean.                                                                                       |
-| **Incremental re-index**                | ~1-5s    | <10s   | Only changed files are parsed; an unchanged repo parses 0 files (mtime pre-filter skips without read; checksum confirms ambiguous/new files). |
-| **Query response (read tools)**         | <100ms   | <200ms | For projects up to 20K files.                                                                                                                 |
-| **`codebase-read` SEARCH**              | <100ms   | <200ms | FTS5-backed with LIKE fallback.                                                                                                               |
-| **`codebase-read` ARCHITECTURE**        | <200ms   | <500ms | Symbol aggregation via GROUP BY.                                                                                                              |
-| **Incremental re-index (steady state)** | 0 parses | —      | Unchanged files skipped by the mtime pre-filter — no file buffers loaded.                                                                     |
+| **First-time index (1K files)** | ~1.4s | <10s | Historical v0.20 synthetic benchmark with a mock parser (isolated pipeline) — no longer claimed. |
+| **First-time index (10K files)** | ~30-60s | <60s | End-to-end: discover → compare → parse → store → clean. |
+| **Incremental re-index** | ~1-5s | <10s | Only changed files are parsed; an unchanged repo parses 0 files (mtime pre-filter skips without read; checksum confirms ambiguous/new files). |
+| **Query response (read tools)** | <100ms | <200ms | For projects up to 20K files. |
+| **`codebase-read` SEARCH** | <100ms | <200ms | FTS5-backed with LIKE fallback. |
+| **`codebase-read` ARCHITECTURE** | <200ms | <500ms | Symbol aggregation via GROUP BY. |
+| **Incremental re-index (steady state)** | 0 parses | — | Unchanged files skipped by the mtime pre-filter — no file buffers loaded. |
 
 ### Pipeline Throughput
 
-| Phase    | Typical Time (10K files) | Scaling Factor                                                                              |
+| Phase | Typical Time (10K files) | Scaling Factor |
 | :------- | :----------------------- | :------------------------------------------------------------------------------------------ |
-| DISCOVER | ~2-5s                    | O(n) filesystem walk                                                                        |
-| COMPARE  | ~0.5-2s                  | O(n) mtime comparisons (no reads); checksum confirmation only for mtime-ambiguous/new files |
-| PARSE    | ~varies                  | Parse only changed/new files; batch = parser concurrency (4 default)                        |
-| STORE    | ~5-10s                   | Per-batch flush via `writeParseBatch` (DEFAULT_BATCH_SIZE = 100 rows/transaction)           |
-| CLEAN    | ~0.5-1s                  | O(n) stale record deletion                                                                  |
+| DISCOVER | ~2-5s | O(n) filesystem walk |
+| COMPARE | ~0.5-2s | O(n) mtime comparisons (no reads); checksum confirmation only for mtime-ambiguous/new files |
+| PARSE | ~varies | Parse only changed/new files; batch = parser concurrency (4 default) |
+| STORE | ~5-10s | Per-batch flush via `writeParseBatch` (DEFAULT_BATCH_SIZE = 100 rows/transaction) |
+| CLEAN | ~0.5-1s | O(n) stale record deletion |
 
 ### Key Constants
 
-| Constant                        | Value                                            | File                           | Role                                                            |
+| Constant | Value | File | Role |
 | :------------------------------ | :----------------------------------------------- | :----------------------------- | :-------------------------------------------------------------- |
-| `DEFAULT_PARSE_TIMEOUT_MS`      | 10,000 (10s)                                     | `parser/worker-pool.ts`        | Max time per file parse                                         |
-| `DEFAULT_CONCURRENCY`           | 4                                                | `parser/worker-pool.ts`        | Concurrent WASM parser slots                                    |
-| `CONCURRENT_PARSE_BATCH`        | 4 (default; `Math.max(1, resolveConcurrency())`) | `services/parse-pipeline.ts`   | Files per parse batch (bounded by parser concurrency)           |
-| `DEFAULT_BATCH_SIZE`            | 100 (env `DEFAULT_BATCH_SIZE`)                   | `utils/constants.ts`           | Rows per DB transaction                                         |
-| `MAX_FILE_SIZE_BYTES`           | 10,485,760 (10MB)                                | `services/parse-pipeline.ts`   | Files larger than this are rejected before parse                |
-| `MTIME_AMBIGUITY_MARGIN_MS`     | 2,000                                            | `services/indexing-planner.ts` | mtime pre-filter margin (planner)                               |
-| `STALENESS_AMBIGUITY_WINDOW_MS` | 2,000                                            | `services/indexing-cache.ts`   | Staleness ambiguity window (checksum confirmation)              |
-| `STAT_CONCURRENCY`              | 32                                               | `services/indexing-cache.ts`   | Async stat chunk size in staleness checks                       |
-| `CODEBASE_AUTO_INDEX_TTL`       | 86,400,000 (24h, inline)                         | `services/indexing-service.ts` | Stale-index refresh interval (auto-index)                       |
-| `retryDbWrite`                  | 3 retries, 1s/2s/4s backoff                      | `services/indexing-cache.ts`   | Lock-error DB write retry (non-lock errors: single 100ms retry) |
-| `staleRatio` threshold          | 0.05 (5%)                                        | `services/indexing-cache.ts`   | Repo marked stale only if ≥5% of files changed                  |
+| `DEFAULT_PARSE_TIMEOUT_MS` | 10,000 (10s) | `parser/worker-pool.ts` | Max time per file parse |
+| `DEFAULT_CONCURRENCY` | 4 | `parser/worker-pool.ts` | Concurrent WASM parser slots |
+| `CONCURRENT_PARSE_BATCH` | 4 (default; `Math.max(1, resolveConcurrency())`) | `services/parse-pipeline.ts` | Files per parse batch (bounded by parser concurrency) |
+| `DEFAULT_BATCH_SIZE` | 100 (env `DEFAULT_BATCH_SIZE`) | `utils/constants.ts` | Rows per DB transaction |
+| `MAX_FILE_SIZE_BYTES` | 10,485,760 (10MB) | `services/parse-pipeline.ts` | Files larger than this are rejected before parse |
+| `MTIME_AMBIGUITY_MARGIN_MS` | 2,000 | `services/indexing-planner.ts` | mtime pre-filter margin (planner) |
+| `STALENESS_AMBIGUITY_WINDOW_MS` | 2,000 | `services/indexing-cache.ts` | Staleness ambiguity window (checksum confirmation) |
+| `STAT_CONCURRENCY` | 32 | `services/indexing-cache.ts` | Async stat chunk size in staleness checks |
+| `CODEBASE_AUTO_INDEX_TTL` | 86,400,000 (24h, inline) | `services/indexing-service.ts` | Stale-index refresh interval (auto-index) |
+| `retryDbWrite` | 3 retries, 1s/2s/4s backoff | `services/indexing-cache.ts` | Lock-error DB write retry (non-lock errors: single 100ms retry) |
+| `staleRatio` threshold | 0.05 (5%) | `services/indexing-cache.ts` | Repo marked stale only if ≥5% of files changed |
 
 ### Memory Budget
 
 Memory usage is bounded by the parse batch — it scales with concurrency and the per-file size cap, **not** with repository size:
 
-| Component                    | Bound                                                                                                 |
+| Component | Bound |
 | :--------------------------- | :---------------------------------------------------------------------------------------------------- |
-| In-flight file buffers       | ≤ `CONCURRENT_PARSE_BATCH` (4 default) × ≤ `MAX_FILE_SIZE_BYTES` (10MB) — ~40MB worst case per batch  |
+| In-flight file buffers | ≤ `CONCURRENT_PARSE_BATCH` (4 default) × ≤ `MAX_FILE_SIZE_BYTES` (10MB) — ~40MB worst case per batch |
 | DB inserts (files + symbols) | Flushed after every parse batch via `writeParseBatch` — the whole repo is never accumulated in memory |
-| WASM parser heap             | One `Parser` per concurrent slot; grammar-dependent, independent of repository size                   |
+| WASM parser heap | One `Parser` per concurrent slot; grammar-dependent, independent of repository size |
 
 ---
 
@@ -72,14 +72,14 @@ Memory usage is bounded by the parse batch — it scales with concurrency and th
 
 ### Environment Variables
 
-| Variable                           | Type     | Default                            | Description                                                                                                                                                          |
+| Variable | Type | Default | Description |
 | :--------------------------------- | :------- | :--------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CODEBASE_AUTO_INDEX`              | `string` | `"true"` (any non-`"false"` value) | Master kill-switch for automatic background indexing on server startup. Set to `"false"` to disable.                                                                 |
-| `CODEBASE_AUTO_INDEX_TTL`          | `number` | `86400000` (24h)                   | Time-to-live in milliseconds for fresh-index detection. If the last index was more than this many ms ago, the index is considered stale and a re-index is triggered. |
-| `CODEBASE_INDEX_PARSE_CONCURRENCY` | `number` | `4`                                | Number of concurrent tree-sitter WASM parser slots. Increase for faster indexing on high-CPU machines; decrease to reduce memory pressure.                           |
-| `CODEBASE_INDEX_PARSE_TIMEOUT_MS`  | `number` | `10000` (10s)                      | Maximum wall-clock time in milliseconds per single file parse. Files exceeding this are marked as failed and the pipeline continues.                                 |
-| `DEFAULT_BATCH_SIZE`               | `number` | `100`                              | Rows per DB transaction batch (file/symbol writes). Raise for fewer transaction commits; lower to reduce write-batch memory.                                         |
-| `INDEX_STALENESS_TTL_MS`           | `number` | `30000` (30s)                      | Cache TTL for user-facing `index_status` staleness results (reduces repeated filesystem stats). Set `0` to disable caching.                                          |
+| `CODEBASE_AUTO_INDEX` | `string` | `"true"` (any non-`"false"` value) | Master kill-switch for automatic background indexing on server startup. Set to `"false"` to disable. |
+| `CODEBASE_AUTO_INDEX_TTL` | `number` | `86400000` (24h) | Time-to-live in milliseconds for fresh-index detection. If the last index was more than this many ms ago, the index is considered stale and a re-index is triggered. |
+| `CODEBASE_INDEX_PARSE_CONCURRENCY` | `number` | `4` | Number of concurrent tree-sitter WASM parser slots. Increase for faster indexing on high-CPU machines; decrease to reduce memory pressure. |
+| `CODEBASE_INDEX_PARSE_TIMEOUT_MS` | `number` | `10000` (10s) | Maximum wall-clock time in milliseconds per single file parse. Files exceeding this are marked as failed and the pipeline continues. |
+| `DEFAULT_BATCH_SIZE` | `number` | `100` | Rows per DB transaction batch (file/symbol writes). Raise for fewer transaction commits; lower to reduce write-batch memory. |
+| `INDEX_STALENESS_TTL_MS` | `number` | `30000` (30s) | Cache TTL for user-facing `index_status` staleness results (reduces repeated filesystem stats). Set `0` to disable caching. |
 
 **Override priority** (applies to all vars): explicit `options` parameter > legacy environment variable > runtime profile default > hardcoded default. `MCP_RUNTIME_PROFILE` supports:
 
@@ -91,11 +91,11 @@ Memory usage is bounded by the parse batch — it scales with concurrency and th
 
 Measured against independent copies of a production-sized SQLite database through the bundled stdio server (`n=3`, median, Apple Silicon):
 
-| Profile    | Initialize response | RSS at initialize | RSS after 4s |
+| Profile | Initialize response | RSS at initialize | RSS after 4s |
 | :--------- | ------------------: | ----------------: | -----------: |
-| `minimal`  |              503 ms |            196 MB |       184 MB |
-| `balanced` |              472 ms |            200 MB |       190 MB |
-| `full`     |            1,095 ms |            405 MB |       225 MB |
+| `minimal` | 503 ms | 196 MB | 184 MB |
+| `balanced` | 472 ms | 200 MB | 190 MB |
+| `full` | 1,095 ms | 405 MB | 225 MB |
 
 The benchmark records process startup only; tool schemas and persistence are identical across profiles. Hardware/model cache affect absolute values, so compare profiles within the same run rather than treating these numbers as universal targets.
 
@@ -159,18 +159,18 @@ All codebase tables are in the same `memory.db` database as other application da
 
 Stores one row per discovered file.
 
-| Column            | Type      | Description                                            |
+| Column | Type | Description |
 | :---------------- | :-------- | :----------------------------------------------------- |
-| `id`              | `TEXT`    | UUID primary key.                                      |
-| `repo`            | `TEXT`    | Repository identifier (`owner/repo`).                  |
-| `file_path`       | `TEXT`    | Relative path from repository root.                    |
-| `language`        | `TEXT`    | Detected language (nullable).                          |
-| `checksum`        | `TEXT`    | SHA-256 hex digest of file content (nullable).         |
-| `lines`           | `INTEGER` | Total line count.                                      |
-| `size_bytes`      | `INTEGER` | File size in bytes.                                    |
-| `last_indexed_at` | `TEXT`    | ISO 8601 timestamp of last index operation (nullable). |
-| `created_at`      | `TEXT`    | Row creation timestamp.                                |
-| `updated_at`      | `TEXT`    | Row last-updated timestamp.                            |
+| `id` | `TEXT` | UUID primary key. |
+| `repo` | `TEXT` | Repository identifier (`owner/repo`). |
+| `file_path` | `TEXT` | Relative path from repository root. |
+| `language` | `TEXT` | Detected language (nullable). |
+| `checksum` | `TEXT` | SHA-256 hex digest of file content (nullable). |
+| `lines` | `INTEGER` | Total line count. |
+| `size_bytes` | `INTEGER` | File size in bytes. |
+| `last_indexed_at` | `TEXT` | ISO 8601 timestamp of last index operation (nullable). |
+| `created_at` | `TEXT` | Row creation timestamp. |
+| `updated_at` | `TEXT` | Row last-updated timestamp. |
 
 **Indexes:**
 
@@ -181,24 +181,24 @@ Stores one row per discovered file.
 
 Stores one row per extracted symbol (function, class, interface, etc.).
 
-| Column             | Type      | Description                                                                           |
+| Column | Type | Description |
 | :----------------- | :-------- | :------------------------------------------------------------------------------------ |
-| `id`               | `TEXT`    | UUID primary key.                                                                     |
-| `repo`             | `TEXT`    | Repository identifier.                                                                |
-| `file_path`        | `TEXT`    | File where the symbol is declared.                                                    |
-| `name`             | `TEXT`    | Symbol name.                                                                          |
-| `kind`             | `TEXT`    | Symbol kind (`function`, `class`, `interface`, `type`, `enum`, `method`, `variable`). |
-| `exported`         | `INTEGER` | 1 if exported (ESM), 0 otherwise.                                                     |
-| `default_export`   | `INTEGER` | 1 if default export, 0 otherwise.                                                     |
-| `start_line`       | `INTEGER` | Start line (1-indexed, nullable).                                                     |
-| `start_col`        | `INTEGER` | Start column (0-indexed, nullable).                                                   |
-| `end_line`         | `INTEGER` | End line (1-indexed, nullable).                                                       |
-| `end_col`          | `INTEGER` | End column (0-indexed, nullable).                                                     |
-| `signature`        | `TEXT`    | Type/function signature string (nullable).                                            |
-| `doc_comment`      | `TEXT`    | JSDoc comment text (nullable).                                                        |
-| `parent_symbol_id` | `TEXT`    | Parent symbol UUID (e.g., method → class). FK to `codebase_symbols(id)`.              |
-| `created_at`       | `TEXT`    | Row creation timestamp.                                                               |
-| `updated_at`       | `TEXT`    | Row last-updated timestamp.                                                           |
+| `id` | `TEXT` | UUID primary key. |
+| `repo` | `TEXT` | Repository identifier. |
+| `file_path` | `TEXT` | File where the symbol is declared. |
+| `name` | `TEXT` | Symbol name. |
+| `kind` | `TEXT` | Symbol kind (`function`, `class`, `interface`, `type`, `enum`, `method`, `variable`). |
+| `exported` | `INTEGER` | 1 if exported (ESM), 0 otherwise. |
+| `default_export` | `INTEGER` | 1 if default export, 0 otherwise. |
+| `start_line` | `INTEGER` | Start line (1-indexed, nullable). |
+| `start_col` | `INTEGER` | Start column (0-indexed, nullable). |
+| `end_line` | `INTEGER` | End line (1-indexed, nullable). |
+| `end_col` | `INTEGER` | End column (0-indexed, nullable). |
+| `signature` | `TEXT` | Type/function signature string (nullable). |
+| `doc_comment` | `TEXT` | JSDoc comment text (nullable). |
+| `parent_symbol_id` | `TEXT` | Parent symbol UUID (e.g., method → class). FK to `codebase_symbols(id)`. |
+| `created_at` | `TEXT` | Row creation timestamp. |
+| `updated_at` | `TEXT` | Row last-updated timestamp. |
 
 **Indexes:**
 
@@ -212,18 +212,18 @@ Stores one row per extracted symbol (function, class, interface, etc.).
 
 Stores one row per reference edge discovered during parsing (used by `codebase-read` TRACE / dead-code / hotspots). Migration **v21** created the call-site table; migration **v23** (Phase 1.1, `codebase-references-edge-targets`) generalized it into an edge table — the `kind` taxonomy gained `extends` / `implements` and two nullable target columns were added:
 
-| Column             | Type      | Description                                                                                                 |
+| Column | Type | Description |
 | :----------------- | :-------- | :---------------------------------------------------------------------------------------------------------- |
-| `id`               | `TEXT`    | UUID primary key.                                                                                           |
-| `repo`             | `TEXT`    | Repository identifier.                                                                                      |
-| `symbol_name`      | `TEXT`    | Symbol being referenced (the callee / base class / interface).                                              |
-| `caller_file`      | `TEXT`    | File holding the call / heritage site.                                                                      |
-| `caller_line`      | `INTEGER` | Line of the call site (or derived-type declaration line).                                                   |
-| `caller_name`      | `TEXT`    | Enclosing symbol name at the call site (`null` for heritage edges).                                         |
-| `kind`             | `TEXT`    | Edge kind: `call` \| `instantiation` \| `import` \| `extends` \| `implements`.                              |
-| `target_file`      | `TEXT`    | File path of the referenced symbol when resolvable (v23, nullable).                                         |
-| `target_symbol_id` | `TEXT`    | `codebase_symbols(id)` of the referenced symbol when resolvable (v23, nullable, plain-TEXT pointer, no FK). |
-| `created_at`       | `TEXT`    | Row creation timestamp.                                                                                     |
+| `id` | `TEXT` | UUID primary key. |
+| `repo` | `TEXT` | Repository identifier. |
+| `symbol_name` | `TEXT` | Symbol being referenced (the callee / base class / interface). |
+| `caller_file` | `TEXT` | File holding the call / heritage site. |
+| `caller_line` | `INTEGER` | Line of the call site (or derived-type declaration line). |
+| `caller_name` | `TEXT` | Enclosing symbol name at the call site (`null` for heritage edges). |
+| `kind` | `TEXT` | Edge kind: `call` \| `instantiation` \| `import` \| `extends` \| `implements`. |
+| `target_file` | `TEXT` | File path of the referenced symbol when resolvable (v23, nullable). |
+| `target_symbol_id` | `TEXT` | `codebase_symbols(id)` of the referenced symbol when resolvable (v23, nullable, plain-TEXT pointer, no FK). |
+| `created_at` | `TEXT` | Row creation timestamp. |
 
 **Indexes:**
 
@@ -285,13 +285,13 @@ Each parse has a configurable timeout (default 10s, via `CODEBASE_INDEX_PARSE_TI
 
 ### Error Classification
 
-| Error Type                 | Class              | Impact                                                                                                                                        |
+| Error Type | Class | Impact |
 | :------------------------- | :----------------- | :-------------------------------------------------------------------------------------------------------------------------------------------- |
-| WASM init failure          | `FatalError`       | Pipeline aborts; infrastructure-level failure.                                                                                                |
-| Per-file parse timeout     | `RecoverableError` | File skipped; pipeline continues.                                                                                                             |
-| Per-file permission denied | `RecoverableError` | File skipped; pipeline continues.                                                                                                             |
-| File > 10MB                | `RecoverableError` | Rejected before parse (`MAX_FILE_SIZE_BYTES`); pipeline continues.                                                                            |
-| DB write failure           | `RecoverableError` | Retried with backoff (`retryDbWrite`: lock errors 3× 1s/2s/4s, others 1× 100ms); counted in `errorSummary.dbWriteErrors`; pipeline continues. |
+| WASM init failure | `FatalError` | Pipeline aborts; infrastructure-level failure. |
+| Per-file parse timeout | `RecoverableError` | File skipped; pipeline continues. |
+| Per-file permission denied | `RecoverableError` | File skipped; pipeline continues. |
+| File > 10MB | `RecoverableError` | Rejected before parse (`MAX_FILE_SIZE_BYTES`); pipeline continues. |
+| DB write failure | `RecoverableError` | Retried with backoff (`retryDbWrite`: lock errors 3× 1s/2s/4s, others 1× 100ms); counted in `errorSummary.dbWriteErrors`; pipeline continues. |
 
 ---
 
@@ -352,9 +352,9 @@ If the issue persists, check `stderr` for detailed error messages from tree-sitt
 
 | Repository Size | Additional DB Size |
 | :-------------- | :----------------- |
-| 1,000 files     | ~1-5 MB            |
-| 10,000 files    | ~10-50 MB          |
-| 50,000 files    | ~50-250 MB         |
+| 1,000 files | ~1-5 MB |
+| 10,000 files | ~10-50 MB |
+| 50,000 files | ~50-250 MB |
 
 The FTS5 virtual table adds approximately 1-2x the raw symbol data size.
 
@@ -409,11 +409,11 @@ For production deployments, ensure at least 1 GB free to accommodate growth and 
 
 **Causes and fixes:**
 
-| Cause                               | Fix                                                                                                         |
+| Cause | Fix |
 | :---------------------------------- | :---------------------------------------------------------------------------------------------------------- |
 | Missing FTS5 index on large dataset | Ensure FTS5 triggers are active (verify `SELECT count(*) FROM codebase_symbols_fts;` matches symbol count). |
-| High `limit` with FTS5 fallback     | FTS5 queries with `limit=200` are slower. Reduce to `limit=50` for typical searches.                        |
-| No SQLite indexes                   | Run `ANALYZE;` to update SQLite query planner statistics.                                                   |
+| High `limit` with FTS5 fallback | FTS5 queries with `limit=200` are slower. Reduce to `limit=50` for typical searches. |
+| No SQLite indexes | Run `ANALYZE;` to update SQLite query planner statistics. |
 
 ---
 
@@ -476,16 +476,16 @@ cp ~/backups/memory-20260722.db ~/.config/local-memory-mcp/memory.db
 
 The codebase index subsystem logs structured messages with a `[CodebaseIndex]` prefix:
 
-| Event               | Level   | Fields                                                                           |
+| Event | Level | Fields |
 | :------------------ | :------ | :------------------------------------------------------------------------------- |
-| Index started       | `info`  | `repo`, `mode` (full/incremental)                                                |
-| File parsed         | `debug` | `filePath`, `durationMs`, `symbols`                                              |
-| File skipped        | `debug` | `filePath`, `reason` (checksum match)                                            |
-| File failed         | `warn`  | `filePath`, `error`, `durationMs`                                                |
-| Index completed     | `info`  | `repo`, `totalFiles`, `parsedFiles`, `failedFiles`, `totalSymbols`, `durationMs` |
-| Auto-index decision | `info`  | `repo`, `reason`, `staleCount`                                                   |
-| WASM init failure   | `error` | `operation`, `wasmPath`, `error`                                                 |
-| DB write retry      | `warn`  | `error`, `attempt`                                                               |
+| Index started | `info` | `repo`, `mode` (full/incremental) |
+| File parsed | `debug` | `filePath`, `durationMs`, `symbols` |
+| File skipped | `debug` | `filePath`, `reason` (checksum match) |
+| File failed | `warn` | `filePath`, `error`, `durationMs` |
+| Index completed | `info` | `repo`, `totalFiles`, `parsedFiles`, `failedFiles`, `totalSymbols`, `durationMs` |
+| Auto-index decision | `info` | `repo`, `reason`, `staleCount` |
+| WASM init failure | `error` | `operation`, `wasmPath`, `error` |
+| DB write retry | `warn` | `error`, `attempt` |
 
 ### Hooks
 
@@ -501,10 +501,10 @@ The codebase index subsystem logs structured messages with a `[CodebaseIndex]` p
 
 | Repository Size | Recommended `CODEBASE_INDEX_PARSE_CONCURRENCY` | Recommended Memory |
 | :-------------- | :--------------------------------------------- | :----------------- |
-| < 10K files     | 4 (default)                                    | 256 MB             |
-| 10K-50K files   | 2-4                                            | 512 MB             |
-| 50K-100K files  | 2                                              | 1 GB               |
-| > 100K files    | 1                                              | 2 GB               |
+| < 10K files | 4 (default) | 256 MB |
+| 10K-50K files | 2-4 | 512 MB |
+| 50K-100K files | 2 | 1 GB |
+| > 100K files | 1 | 2 GB |
 
 For very large repositories, use `includeGlobs` to index only the most relevant directories rather than the entire tree.
 

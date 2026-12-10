@@ -14,13 +14,13 @@ This module is the orchestration counterpart to the Tasks FSM; tasks define _wha
 
 ## Module Position
 
-| Dimension  | Value                                                                 |
+| Dimension | Value |
 | :--------- | :-------------------------------------------------------------------- |
-| Manifest # | 4 — `handoffs/claims`                                                 |
-| Scope      | `owner`/`repo` isolated; claims unique per `task_id`                  |
-| Tools      | 3 — `handoff-read`, `handoff-write`, `claim-manage`                   |
-| Storage    | `handoffs` (transient), `claims` (ownership), `task_comments` (audit) |
-| Consumer   | Orchestrator + sub-agents during S0→Execute→Close                     |
+| Manifest # | 4 — `handoffs/claims` |
+| Scope | `owner`/`repo` isolated; claims unique per `task_id` |
+| Tools | 3 — `handoff-read`, `handoff-write`, `claim-manage` |
+| Storage | `handoffs` (transient), `claims` (ownership), `task_comments` (audit) |
+| Consumer | Orchestrator + sub-agents during S0→Execute→Close |
 
 Related: [Tasks](../tasks/overview.md) (FSM) · [Memory](../memory/overview.md) (durable recall) · [Standards](../standards/overview.md) (normative gates) · [Dashboard](../dashboard/overview.md) (coordination view)
 
@@ -30,31 +30,31 @@ Related: [Tasks](../tasks/overview.md) (FSM) · [Memory](../memory/overview.md) 
 
 Auto-infers operation from field presence:
 
-| Mode    | Trigger                                                | Behavior                                                                                 |
+| Mode | Trigger | Behavior |
 | :------ | :----------------------------------------------------- | :--------------------------------------------------------------------------------------- |
-| CLAIM   | `task_id`/`task_code` + `agent` without `release:true` | Acquire exclusive claim; transitions task toward `in_progress`; fails if already claimed |
-| RELEASE | `task_id`/`task_code` + `release:true`                 | Release claim, set `released_at`; idempotent                                             |
-| LIST    | `query` or `agent` or no task locator                  | Search/list active claims with `active_only`, `limit`/`offset`                           |
+| CLAIM | `task_id`/`task_code` + `agent` without `release:true` | Acquire exclusive claim; transitions task toward `in_progress`; fails if already claimed |
+| RELEASE | `task_id`/`task_code` + `release:true` | Release claim, set `released_at`; idempotent |
+| LIST | `query` or `agent` or no task locator | Search/list active claims with `active_only`, `limit`/`offset` |
 
 Invariants: one active claim per `task_id` (unique constraint); claim auto-released on `task-write(status=completed)`.
 
 ### 2. `handoff-read` — Unified Handoff/Claim Read
 
-| Mode        | Trigger                                   | Behavior                                                                                                             |
+| Mode | Trigger | Behavior |
 | :---------- | :---------------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
-| DETAIL      | `id` present                              | Fetch single handoff by UUID                                                                                         |
-| LIST CLAIMS | `claim:true` or `agent` with claim filter | List active claims                                                                                                   |
-| SEARCH      | `query` present                           | Hybrid search across handoff `summary`/`context`                                                                     |
-| LIST        | none                                      | Paginated handoff listing, filtered by `status` (`pending`/`accepted`/`rejected`/`expired`), `from_agent`/`to_agent` |
+| DETAIL | `id` present | Fetch single handoff by UUID |
+| LIST CLAIMS | `claim:true` or `agent` with claim filter | List active claims |
+| SEARCH | `query` present | Hybrid search across handoff `summary`/`context` |
+| LIST | none | Paginated handoff listing, filtered by `status` (`pending`/`accepted`/`rejected`/`expired`), `from_agent`/`to_agent` |
 
 Flags: `active_only` (default true), `status`, `limit`/`offset`, `owner`/`repo` scoping.
 
 ### 3. `handoff-write` — Create or Update Handoff
 
-| Mode   | Trigger                                                  | Behavior                                                                                           |
+| Mode | Trigger | Behavior |
 | :----- | :------------------------------------------------------- | :------------------------------------------------------------------------------------------------- |
 | CREATE | `summary` + `from_agent` (+ `owner`/`repo`) without `id` | Insert `pending` handoff; optional `to_agent`, `task_id`/`task_code`, `context` JSON, `expires_at` |
-| UPDATE | `id` + `status`                                          | Transition status (`pending→accepted`/`rejected`/`expired`); records `accepted_at`                 |
+| UPDATE | `id` + `status` | Transition status (`pending→accepted`/`rejected`/`expired`); records `accepted_at` |
 
 Rule: create handoffs **only for unfinished work** with concrete next owner/steps. Completion summaries belong in task comments (`task-write(comment)`), not handoffs.
 
@@ -111,12 +111,12 @@ Indexes: `idx_handoffs_scope_status` on `(scope_owner, scope_repo, status)`; `id
 
 ## Operations & Limits
 
-| Guard               | Value                                            | Source                      |
+| Guard | Value | Source |
 | :------------------ | :----------------------------------------------- | :-------------------------- |
-| Write serialization | `WriteLock` cooperative lock                     | `src/mcp/storage/`          |
-| Task comment audit  | Every status transition emits a comment row      | `src/mcp/entities/task.ts`  |
-| Handoff TTL         | Bounded `expires_at`; sweeper expires stale rows | `src/mcp/tools/handoff*.ts` |
-| Claim fencing       | Unique `task_id` prevents double-claim           | `claims` table constraint   |
+| Write serialization | `WriteLock` cooperative lock | `src/mcp/storage/` |
+| Task comment audit | Every status transition emits a comment row | `src/mcp/entities/task.ts` |
+| Handoff TTL | Bounded `expires_at`; sweeper expires stale rows | `src/mcp/tools/handoff*.ts` |
+| Claim fencing | Unique `task_id` prevents double-claim | `claims` table constraint |
 
 ## Cross-References
 

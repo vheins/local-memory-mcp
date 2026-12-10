@@ -6,29 +6,29 @@
 
 Coding standards catalog — normative rules persisted per `(owner, repo)` with global visibility.
 
-| Tool              | Kind  | Auto-infer Mode                                          | Description                             |
+| Tool | Kind | Auto-infer Mode | Description |
 | :---------------- | :---- | :------------------------------------------------------- | :-------------------------------------- |
-| `standard-read`   | read  | `query`→search, `id`/`code`→detail, none→list            | Hybrid search / detail / paginated list |
-| `standard-write`  | write | `content`→create, `id`/`code`→update, `standards[]`→bulk | Create / update / bulk create           |
-| `standard-delete` | write | `id`/`code`/`ids`/`codes`                                | Delete (single/bulk, UUID or code)      |
+| `standard-read` | read | `query`→search, `id`/`code`→detail, none→list | Hybrid search / detail / paginated list |
+| `standard-write` | write | `content`→create, `id`/`code`→update, `standards[]`→bulk | Create / update / bulk create |
+| `standard-delete` | write | `id`/`code`/`ids`/`codes` | Delete (single/bulk, UUID or code) |
 
 Standards are mandatory pre-implementation gate (S1 Hydrate): `standard-read(query)` before coding.
 
-| Field                | Description                                                 |
+| Field | Description |
 | :------------------- | :---------------------------------------------------------- |
-| `is_global`          | `true` → `((owner=? AND repo=?) OR is_global=1)` visibility |
-| `tags`               | Required on create, e.g. `["typescript","a11y"]`            |
-| `language` / `stack` | Optional filters (`typescript`, `svelte`)                   |
-| `version`            | Optional version string                                     |
+| `is_global` | `true` → `((owner=? AND repo=?) OR is_global=1)` visibility |
+| `tags` | Required on create, e.g. `["typescript","a11y"]` |
+| `language` / `stack` | Optional filters (`typescript`, `svelte`) |
+| `version` | Optional version string |
 
 Global standards (`STD-001`, `STD-002`) use `is_global=1` with `repo` set; repo-specific set `is_global=false`.
 
 ## 2. Authentication
 
-| Surface   | Auth                       | Details                                                            |
+| Surface | Auth | Details |
 | :-------- | :------------------------- | :----------------------------------------------------------------- |
-| MCP stdio | None                       | Session `owner`/`repo`/`agent` from git remote + `MCP_CLIENT_NAME` |
-| Dashboard | Optional `DASHBOARD_TOKEN` | `Authorization: Bearer <token>` if set                             |
+| MCP stdio | None | Session `owner`/`repo`/`agent` from git remote + `MCP_CLIENT_NAME` |
+| Dashboard | Optional `DASHBOARD_TOKEN` | `Authorization: Bearer <token>` if set |
 
 Explicit `owner`/`repo` overrides session defaults.
 
@@ -36,59 +36,59 @@ Explicit `owner`/`repo` overrides session defaults.
 
 ### standard-read
 
-| Name             | Type            | Required | Default | Description                                                    |
+| Name | Type | Required | Default | Description |
 | :--------------- | :-------------- | :------- | :------ | :------------------------------------------------------------- |
-| `query`          | `string`        | No       | —       | Free-text search with inline `key:value` tags (`language:php`) |
-| `id` / `code`    | `string`        | No       | —       | Single detail (UUID or code ≤20)                               |
-| `ids` / `codes`  | `string[]`      | No       | —       | Bulk detail                                                    |
-| `owner` / `repo` | `string`        | No       | session | Scope                                                          |
-| `language`       | `string`        | No       | —       | Filter by language                                             |
-| `stack`          | `string[]`      | No       | —       | Filter by stack                                                |
-| `tags`           | `string[]`      | No       | —       | Tag filter                                                     |
-| `is_global`      | `boolean`       | No       | —       | Global filter                                                  |
-| `limit`          | `integer` 1–100 | No       | `20`    | Page size                                                      |
-| `offset`         | `integer` ≥0    | No       | `0`     | Offset                                                         |
-| `context`        | `string`        | No       | —       | Context hint                                                   |
-| `json`           | `boolean`       | No       | `false` | Structured flag                                                |
+| `query` | `string` | No | — | Free-text search with inline `key:value` tags (`language:php`) |
+| `id` / `code` | `string` | No | — | Single detail (UUID or code ≤20) |
+| `ids` / `codes` | `string[]` | No | — | Bulk detail |
+| `owner` / `repo` | `string` | No | session | Scope |
+| `language` | `string` | No | — | Filter by language |
+| `stack` | `string[]` | No | — | Filter by stack |
+| `tags` | `string[]` | No | — | Tag filter |
+| `is_global` | `boolean` | No | — | Global filter |
+| `limit` | `integer` 1–100 | No | `20` | Page size |
+| `offset` | `integer` ≥0 | No | `0` | Offset |
+| `context` | `string` | No | — | Context hint |
+| `json` | `boolean` | No | `false` | Structured flag |
 
 Auto-infer: `query`→search, `id`/`code`→detail, none→list.
 
 ### standard-write
 
-| Name             | Type           | Required (create) | Description           |
+| Name | Type | Required (create) | Description |
 | :--------------- | :------------- | :---------------- | :-------------------- |
-| `name`           | `string` 3–255 | Yes               | Standard name         |
-| `content`        | `string` ≥10   | Yes               | Rule body (normative) |
-| `tags`           | `string[]` ≥1  | Yes               | Tags                  |
-| `metadata`       | `object`       | Yes               | Arbitrary JSON        |
-| `owner` / `repo` | `string`       | No                | Scope                 |
-| `language`       | `string`       | No                | Language              |
-| `stack`          | `string[]`     | No                | Stack                 |
-| `is_global`      | `boolean`      | No                | Global flag           |
-| `code` / `id`    | `string`       | Update: one       | Target for update     |
-| `standards`      | `object[]`     | No                | Bulk create           |
-| `json`           | `boolean`      | No                | Structured flag       |
+| `name` | `string` 3–255 | Yes | Standard name |
+| `content` | `string` ≥10 | Yes | Rule body (normative) |
+| `tags` | `string[]` ≥1 | Yes | Tags |
+| `metadata` | `object` | Yes | Arbitrary JSON |
+| `owner` / `repo` | `string` | No | Scope |
+| `language` | `string` | No | Language |
+| `stack` | `string[]` | No | Stack |
+| `is_global` | `boolean` | No | Global flag |
+| `code` / `id` | `string` | Update: one | Target for update |
+| `standards` | `object[]` | No | Bulk create |
+| `json` | `boolean` | No | Structured flag |
 
 ### standard-delete
 
-| Name                            | Type      | Required     | Description           |
+| Name | Type | Required | Description |
 | :------------------------------ | :-------- | :----------- | :-------------------- |
-| `id` / `code` / `ids` / `codes` | `string`  | One required | Target (UUID or code) |
-| `owner` / `repo`                | `string`  | No           | Scope                 |
-| `json`                          | `boolean` | No           | Structured flag       |
+| `id` / `code` / `ids` / `codes` | `string` | One required | Target (UUID or code) |
+| `owner` / `repo` | `string` | No | Scope |
+| `json` | `boolean` | No | Structured flag |
 
 ## 4. Request Body
 
 Content-Type: `application/json` via `tools/call`.
 
-| Field       | Type      | Required   | Schema            |
+| Field | Type | Required | Schema |
 | :---------- | :-------- | :--------- | :---------------- |
-| `name`      | `string`  | Create:Yes | `3–255`           |
-| `content`   | `string`  | Create:Yes | `≥10`             |
-| `tags`      | `array`   | Create:Yes | `string[]` ≥1     |
-| `metadata`  | `object`  | Create:Yes | JSON              |
-| `language`  | `string`  | No         | e.g. `typescript` |
-| `is_global` | `boolean` | No         | default `false`   |
+| `name` | `string` | Create:Yes | `3–255` |
+| `content` | `string` | Create:Yes | `≥10` |
+| `tags` | `array` | Create:Yes | `string[]` ≥1 |
+| `metadata` | `object` | Create:Yes | JSON |
+| `language` | `string` | No | e.g. `typescript` |
+| `is_global` | `boolean` | No | default `false` |
 
 Update requires `id` or `code` + fields to change.
 
@@ -316,11 +316,11 @@ components:
 
 ## 8. Cross-References
 
-| Link                                                                            | Description                  |
+| Link | Description |
 | :------------------------------------------------------------------------------ | :--------------------------- |
-| `../../modules/standards/overview.md`                                           | Standards module overview    |
-| `../../../src/mcp/prompts/server/instructions.md`                               | Canonical contract + scoping |
-| `../../../src/mcp/tools/schemas/standard.ts`                                    | Zod schemas                  |
-| `../../../src/mcp/types/tool-definitions/standard.ts`                           | Derived definitions          |
-| `../memory/api-memory.md`                                                       | Memory API                   |
-| `../../design/decisions/ADR-008-global-vs-scoped-ownership-and-dashboard-repo-view.md` | Global vs scoped ADR         |
+| `../../modules/standards/overview.md` | Standards module overview |
+| `../../../src/mcp/prompts/server/instructions.md` | Canonical contract + scoping |
+| `../../../src/mcp/tools/schemas/standard.ts` | Zod schemas |
+| `../../../src/mcp/types/tool-definitions/standard.ts` | Derived definitions |
+| `../memory/api-memory.md` | Memory API |
+| `../../design/decisions/ADR-008-global-vs-scoped-ownership-and-dashboard-repo-view.md` | Global vs scoped ADR |

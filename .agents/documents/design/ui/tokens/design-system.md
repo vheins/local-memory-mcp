@@ -18,23 +18,23 @@ This document defines the visual language and tokens used in the Local Memory Da
 
 ### A. Surface Architecture
 
-| Token Name       | Value                       | Purpose                  |
+| Token Name | Value | Purpose |
 | :--------------- | :-------------------------- | :----------------------- |
-| `--glass-bg`     | `rgba(255, 255, 255, 0.52)` | Main panel background    |
-| `--glass-blur`   | `blur(28px) saturate(1.2)`  | Primary backdrop filter  |
-| `--panel-dark`   | `rgba(6, 12, 28, 0.70)`     | Dark mode surface        |
-| `--radius-2xl`   | `24px`                      | Large container rounding |
-| `--glass-border` | `rgba(255, 255, 255, 0.18)` | Subtle glass edge        |
+| `--glass-bg` | `rgba(255, 255, 255, 0.52)` | Main panel background |
+| `--glass-blur` | `blur(28px) saturate(1.2)` | Primary backdrop filter |
+| `--panel-dark` | `rgba(6, 12, 28, 0.70)` | Dark mode surface |
+| `--radius-2xl` | `24px` | Large container rounding |
+| `--glass-border` | `rgba(255, 255, 255, 0.18)` | Subtle glass edge |
 
 ### B. Functional Colors
 
-| Role        | Light Value | Dark Value         |
+| Role | Light Value | Dark Value |
 | :---------- | :---------- | :----------------- |
-| **Primary** | `#0ea5e9`   | `#38bdf8`          |
-| **Accent**  | `#6366f1`   | `#6366f1` (Static) |
-| **Success** | `#10b981`   | (Inherited)        |
-| **Danger**  | `#ef4444`   | (Inherited)        |
-| **Warning** | `#f59e0b`   | (Inherited)        |
+| **Primary** | `#0ea5e9` | `#38bdf8` |
+| **Accent** | `#6366f1` | `#6366f1` (Static) |
+| **Success** | `#10b981` | (Inherited) |
+| **Danger** | `#ef4444` | (Inherited) |
+| **Warning** | `#f59e0b` | (Inherited) |
 
 ### C. Type System
 

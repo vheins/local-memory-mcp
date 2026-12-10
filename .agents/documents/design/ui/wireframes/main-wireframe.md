@@ -38,13 +38,13 @@ flowchart TB
 
 ## 4. Tab Content Areas
 
-| Tab             | Content Area                                                          |
+| Tab | Content Area |
 | :-------------- | :-------------------------------------------------------------------- |
-| Dashboard       | StatsWidget (full width) + TaskStatsWidget/TimeStatsWidget (2-column) |
-| Activity        | Scrollable audit feed with burst condensation                         |
-| Memories        | Search bar + scrollable memory cards                                  |
-| Tasks           | 4-column Kanban (Backlog, Pending, In Progress, Completed)            |
-| Reference       | Filtered list + schema drawer                                         |
-| Standards       | List + detail panel                                                   |
-| Handoffs        | Status-filtered handoff list                                          |
-| Knowledge Graph | Full canvas force-directed graph                                      |
+| Dashboard | StatsWidget (full width) + TaskStatsWidget/TimeStatsWidget (2-column) |
+| Activity | Scrollable audit feed with burst condensation |
+| Memories | Search bar + scrollable memory cards |
+| Tasks | 4-column Kanban (Backlog, Pending, In Progress, Completed) |
+| Reference | Filtered list + schema drawer |
+| Standards | List + detail panel |
+| Handoffs | Status-filtered handoff list |
+| Knowledge Graph | Full canvas force-directed graph |

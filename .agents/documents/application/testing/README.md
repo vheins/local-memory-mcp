@@ -10,12 +10,12 @@ Every function/route requires ≥1 positive + ≥1 negative case (review-blockin
 
 ## Tooling
 
-| Item     | Value                                                                        |
+| Item | Value |
 | :------- | :--------------------------------------------------------------------------- |
-| Runner   | Vitest 4.1.7 (`forks` pool for `better-sqlite3` ESM)                         |
+| Runner | Vitest 4.1.7 (`forks` pool for `better-sqlite3` ESM) |
 | Coverage | `@vitest/coverage-v8` 4.1.7 (`lines/statements/functions 70`, `branches 60`) |
-| Property | `fast-check` 4.6.0 via `@fast-check/vitest`                                  |
-| DOM      | `jsdom` 30 for UI (`// @vitest-environment jsdom` first line)                |
+| Property | `fast-check` 4.6.0 via `@fast-check/vitest` |
+| DOM | `jsdom` 30 for UI (`// @vitest-environment jsdom` first line) |
 
 `pool: "forks"` is REQUIRED; `testTimeout: 30_000` (90_000 for end-to-end). Projects `unit`/`integration`/`e2e`/`perf` partition by suffix with positive-only `include` + `exclude` (no `!` negations in `include`). See [testing.md §1.1](../../testing.md) for root config facts.
 
@@ -35,22 +35,22 @@ Fixtures: `createTestStore()` in-memory SQLite (WAL, migrations auto-run); share
 
 ## Catalog (7 modules)
 
-| Module           | Feature                              | Test File                      | Coverage                                                                                  | Path                                                                                     |
+| Module | Feature | Test File | Coverage | Path |
 | :--------------- | :----------------------------------- | :----------------------------- | :---------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------- |
-| `memory`         | Memory search (FTS5 + vector hybrid) | `test-memory-search.md`        | FTS5 unicode61 + `*` prefix, vector candidate cap 100, owner/repo scoping                 | [testing/memory/test-memory-search.md](memory/test-memory-search.md)                     |
-| `memory`         | Module overview                      | `overview.md`                  | Strategy, pyramid (70/20/8/2), fixtures (`createTestStore`), floors                       | [testing/memory/overview.md](memory/overview.md)                                         |
-| `tasks`          | Task lifecycle (FSM + claims)        | `test-task-lifecycle.md`       | FSM guards (6 states), claim atomicity, handoff expiry on completion                      | [testing/tasks/test-task-lifecycle.md](tasks/test-task-lifecycle.md)                     |
-| `tasks`          | Module overview                      | `overview.md`                  | Strategy, pyramid (65/25/8/2), fixtures, floors                                           | [testing/tasks/overview.md](tasks/overview.md)                                           |
-| `standards`      | Standards catalog (global vs scoped) | `test-standard-catalog.md`     | `is_global` predicate, tag/language filters, CRUD validation                              | [testing/standards/test-standard-catalog.md](standards/test-standard-catalog.md)         |
-| `standards`      | Module overview                      | `overview.md`                  | Strategy, pyramid (70/22/6/2), fixtures, floors                                           | [testing/standards/overview.md](standards/overview.md)                                   |
-| `handoffs`       | Handoff coordination                 | `test-handoff-coordination.md` | Handoff lifecycle (pending→accepted/rejected/expired), claim interaction, auto-expire     | [testing/handoffs/test-handoff-coordination.md](handoffs/test-handoff-coordination.md)   |
-| `handoffs`       | Module overview                      | `overview.md`                  | Strategy, pyramid (60/25/13/2), fixtures, floors                                          | [testing/handoffs/overview.md](handoffs/overview.md)                                     |
-| `codebase-index` | Codebase search (tree-sitter + grep) | `test-codebase-search.md`      | Index/scan, 5 read modes (`query`/`name`/`filePath`/`content`/architecture), cache caps   | [testing/codebase-index/test-codebase-search.md](codebase-index/test-codebase-search.md) |
-| `codebase-index` | Module overview                      | `overview.md`                  | Strategy, pyramid (60/28/8/4), WASM pre-req, fixtures, floors                             | [testing/codebase-index/overview.md](codebase-index/overview.md)                         |
-| `dashboard`      | Dashboard shell (Express + Svelte 5) | `test-dashboard-shell.md`      | Repo-only aggregation (`owner=""`), TTL caches, `DASHBOARD_TOKEN` gate, STD-002           | [testing/dashboard/test-dashboard-shell.md](dashboard/test-dashboard-shell.md)           |
-| `dashboard`      | Module overview                      | `overview.md`                  | Strategy, pyramid (50/30/12/8), store + jsdom + build fixtures, floors                    | [testing/dashboard/overview.md](dashboard/overview.md)                                   |
-| `context`        | Context compilation                  | `test-context-compilation.md`  | `agent-context`, `synthesize` (sampling), `repo-summarize` (`task_archive`), observations | [testing/context/test-context-compilation.md](context/test-context-compilation.md)       |
-| `context`        | Module overview                      | `overview.md`                  | Strategy, pyramid (65/25/8/2), token budgets, sampling fallback, floors                   | [testing/context/overview.md](context/overview.md)                                       |
+| `memory` | Memory search (FTS5 + vector hybrid) | `test-memory-search.md` | FTS5 unicode61 + `*` prefix, vector candidate cap 100, owner/repo scoping | [testing/memory/test-memory-search.md](memory/test-memory-search.md) |
+| `memory` | Module overview | `overview.md` | Strategy, pyramid (70/20/8/2), fixtures (`createTestStore`), floors | [testing/memory/overview.md](memory/overview.md) |
+| `tasks` | Task lifecycle (FSM + claims) | `test-task-lifecycle.md` | FSM guards (6 states), claim atomicity, handoff expiry on completion | [testing/tasks/test-task-lifecycle.md](tasks/test-task-lifecycle.md) |
+| `tasks` | Module overview | `overview.md` | Strategy, pyramid (65/25/8/2), fixtures, floors | [testing/tasks/overview.md](tasks/overview.md) |
+| `standards` | Standards catalog (global vs scoped) | `test-standard-catalog.md` | `is_global` predicate, tag/language filters, CRUD validation | [testing/standards/test-standard-catalog.md](standards/test-standard-catalog.md) |
+| `standards` | Module overview | `overview.md` | Strategy, pyramid (70/22/6/2), fixtures, floors | [testing/standards/overview.md](standards/overview.md) |
+| `handoffs` | Handoff coordination | `test-handoff-coordination.md` | Handoff lifecycle (pending→accepted/rejected/expired), claim interaction, auto-expire | [testing/handoffs/test-handoff-coordination.md](handoffs/test-handoff-coordination.md) |
+| `handoffs` | Module overview | `overview.md` | Strategy, pyramid (60/25/13/2), fixtures, floors | [testing/handoffs/overview.md](handoffs/overview.md) |
+| `codebase-index` | Codebase search (tree-sitter + grep) | `test-codebase-search.md` | Index/scan, 5 read modes (`query`/`name`/`filePath`/`content`/architecture), cache caps | [testing/codebase-index/test-codebase-search.md](codebase-index/test-codebase-search.md) |
+| `codebase-index` | Module overview | `overview.md` | Strategy, pyramid (60/28/8/4), WASM pre-req, fixtures, floors | [testing/codebase-index/overview.md](codebase-index/overview.md) |
+| `dashboard` | Dashboard shell (Express + Svelte 5) | `test-dashboard-shell.md` | Repo-only aggregation (`owner=""`), TTL caches, `DASHBOARD_TOKEN` gate, STD-002 | [testing/dashboard/test-dashboard-shell.md](dashboard/test-dashboard-shell.md) |
+| `dashboard` | Module overview | `overview.md` | Strategy, pyramid (50/30/12/8), store + jsdom + build fixtures, floors | [testing/dashboard/overview.md](dashboard/overview.md) |
+| `context` | Context compilation | `test-context-compilation.md` | `agent-context`, `synthesize` (sampling), `repo-summarize` (`task_archive`), observations | [testing/context/test-context-compilation.md](context/test-context-compilation.md) |
+| `context` | Module overview | `overview.md` | Strategy, pyramid (65/25/8/2), token budgets, sampling fallback, floors | [testing/context/overview.md](context/overview.md) |
 
 Each `test-*.md` contains a matrix `ID | Scenario | Input | Expected | Type` with ≥8 rows covering **positive, negative, security, chaos**. Each `overview.md` and `test-*.md` is 80–150 lines.
 
@@ -79,7 +79,7 @@ Server tests: `src/**/tests/` (mirrored) · UI tests: `src/dashboard/ui/src/**/_
 
 ## Change Log (Testing Part B)
 
-| Date       | Change                                                                         |
+| Date | Change |
 | :--------- | :----------------------------------------------------------------------------- |
 | 2026-09-07 | Part B testing docs: 7 module overviews + 7 scenario matrices + module catalog |
 

@@ -10,15 +10,15 @@ Unlike cloud code search, the index is local-first, repo-keyed (not `owner/repo`
 
 ## 2. User Stories
 
-| #   | As a ...        | I want ...                                                               | So that ...                                       |
+| # | As a ... | I want ... | So that ... |
 | --- | --------------- | ------------------------------------------------------------------------ | ------------------------------------------------- |
-| 1   | Agent (explore) | to call `codebase-index(repo)` and get freshness + symbol count          | I know if the index is stale before querying      |
-| 2   | Agent (search)  | to run `codebase-read(query:"auth kind:function")` with inline tags      | I find symbols without learning DSL               |
-| 3   | Agent (trace)   | to call `codebase-read(name:"MyClass")` and see definition + references  | I map blast radius before editing                 |
-| 4   | Agent (file)    | to call `codebase-read(filePath:"src/mcp/tools/memory.write.ts")`        | I enumerate symbols in a known file quickly       |
-| 5   | Agent (grep)    | to call `codebase-read(content:"TODO.*fix", regex:true)`                 | I grep indexed file contents without `rg`         |
-| 6   | Agent (arch)    | to call `codebase-read()` with no params (or `depth:3`) for architecture | I get a repo tree + symbol counts for orientation |
-| 7   | Dashboard       | to show repo file/symbol counts and staleness badge                      | Operators see index health at a glance            |
+| 1 | Agent (explore) | to call `codebase-index(repo)` and get freshness + symbol count | I know if the index is stale before querying |
+| 2 | Agent (search) | to run `codebase-read(query:"auth kind:function")` with inline tags | I find symbols without learning DSL |
+| 3 | Agent (trace) | to call `codebase-read(name:"MyClass")` and see definition + references | I map blast radius before editing |
+| 4 | Agent (file) | to call `codebase-read(filePath:"src/mcp/tools/memory.write.ts")` | I enumerate symbols in a known file quickly |
+| 5 | Agent (grep) | to call `codebase-read(content:"TODO.*fix", regex:true)` | I grep indexed file contents without `rg` |
+| 6 | Agent (arch) | to call `codebase-read()` with no params (or `depth:3`) for architecture | I get a repo tree + symbol counts for orientation |
+| 7 | Dashboard | to show repo file/symbol counts and staleness badge | Operators see index health at a glance |
 
 ## 3. Business Logic (Pseudocode)
 
@@ -128,15 +128,15 @@ Additional: `codebase_references` kinds `call`/`import`/`extends`/`implements`/`
 
 ## 6. Public Interface
 
-| Tool             | Mode   | Key Params                                                                                                   | Returns                                                   |
+| Tool | Mode | Key Params | Returns |
 | :--------------- | :----- | :----------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------- |
-| `codebase-index` | STATUS | `repo` only                                                                                                  | `{fresh, count, lastIndexedAt, staleReason}` (cached 30s) |
-| `codebase-index` | INDEX  | `repoPath` + `repo` (+ `force`, `includeGlobs`, `excludeGlobs`)                                              | `{indexed: fileCount, symbols: count, durationMs}`        |
-| `codebase-read`  | SEARCH | `query` (supports `kind:`, `language:`, `file:` inline tags) + `kind`, `language`, `regex`, `limit`/`offset` | Ranked symbol hits                                        |
-| `codebase-read`  | TRACE  | `name` + `includeReferences` (default true), `exportedOnly`                                                  | Definition + cross-file references                        |
-| `codebase-read`  | FILE   | `filePath`                                                                                                   | Symbols in file                                           |
-| `codebase-read`  | GREP   | `content` + `regex`, `limit`                                                                                 | Content matches with shared cache (16MB / 256 files)      |
-| `codebase-read`  | ARCH   | (no params) or `depth` (1-5) + `includeSymbolCounts`                                                         | Repo tree + per-dir/file symbol counts                    |
+| `codebase-index` | STATUS | `repo` only | `{fresh, count, lastIndexedAt, staleReason}` (cached 30s) |
+| `codebase-index` | INDEX | `repoPath` + `repo` (+ `force`, `includeGlobs`, `excludeGlobs`) | `{indexed: fileCount, symbols: count, durationMs}` |
+| `codebase-read` | SEARCH | `query` (supports `kind:`, `language:`, `file:` inline tags) + `kind`, `language`, `regex`, `limit`/`offset` | Ranked symbol hits |
+| `codebase-read` | TRACE | `name` + `includeReferences` (default true), `exportedOnly` | Definition + cross-file references |
+| `codebase-read` | FILE | `filePath` | Symbols in file |
+| `codebase-read` | GREP | `content` + `regex`, `limit` | Content matches with shared cache (16MB / 256 files) |
+| `codebase-read` | ARCH | (no params) or `depth` (1-5) + `includeSymbolCounts` | Repo tree + per-dir/file symbol counts |
 
 Behavior notes: `depth` only in ARCH mode; `CODEBASE_REPOS_DIR` is **dashboard-only**; MCP server indexes only its CWD.
 
@@ -151,14 +151,14 @@ Behavior notes: `depth` only in ARCH mode; `CODEBASE_REPOS_DIR` is **dashboard-o
 
 ## 8. Limitations
 
-| Limitation                 | Detail                                                          | Mitigation                                                              |
+| Limitation | Detail | Mitigation |
 | :------------------------- | :-------------------------------------------------------------- | :---------------------------------------------------------------------- |
-| Repo-keyed only            | Index is `repo`-keyed, not `owner/repo` — intentional (ADR-008) | MCP callers pass explicit `owner`/`repo` when needed                    |
-| No cross-repo search       | `repos[]` param deprecated; one repo per query                  | Call per repo and merge client-side                                     |
-| WASM language coverage     | 14 grammars; unsupported files skipped                          | Add grammar + rebuild `dist/grammars`                                   |
-| Per-file timeout           | 10s wall-clock per file parse                                   | Large generated files excluded via `excludeGlobs`                       |
-| File watcher polling       | 30s sweep, not `fs.watch` (portability)                         | Tune `FILE_WATCH_INTERVAL_MS` / disable via `ENABLE_FILE_WATCHER=false` |
-| Fresh checkout needs build | `dist/grammars` absent after clone                              | Run `bash scripts/copy-grammar-wasm.sh` before tests                    |
+| Repo-keyed only | Index is `repo`-keyed, not `owner/repo` — intentional (ADR-008) | MCP callers pass explicit `owner`/`repo` when needed |
+| No cross-repo search | `repos[]` param deprecated; one repo per query | Call per repo and merge client-side |
+| WASM language coverage | 14 grammars; unsupported files skipped | Add grammar + rebuild `dist/grammars` |
+| Per-file timeout | 10s wall-clock per file parse | Large generated files excluded via `excludeGlobs` |
+| File watcher polling | 30s sweep, not `fs.watch` (portability) | Tune `FILE_WATCH_INTERVAL_MS` / disable via `ENABLE_FILE_WATCHER=false` |
+| Fresh checkout needs build | `dist/grammars` absent after clone | Run `bash scripts/copy-grammar-wasm.sh` before tests |
 
 ## 9. Compliance
 
@@ -181,14 +181,14 @@ Dashboard `Codebase` / `Code Graph` tabs (`src/dashboard/ui/src/lib/components/C
 
 ## 11. Implementation Tasks
 
-| #   | Task                                                                      | Scope                                                                                            |
+| # | Task | Scope |
 | --- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| 1   | WASM grammar pipeline + `copy-grammar-wasm.sh` + `gen-bins.mjs`           | `scripts/copy-grammar-wasm.sh`, `scripts/gen-bins.mjs`, `dist/grammars/`                         |
-| 2   | Repo scanner + worker pool + per-file timeout + batch upsert              | `src/mcp/codebase-index/indexing-service.ts`, `src/mcp/codebase-index/parser.ts`                 |
-| 3   | `codebase_files`/`symbols`/`references` entities + migrations v01/v21/v23 | `src/mcp/entities/codebase*.ts`, `src/mcp/storage/migrations/`                                   |
-| 4   | `codebase-index` status/index tools + staleness cache (30s TTL)           | `src/mcp/tools/codebase.index.ts`                                                                |
-| 5   | `codebase-read` 5 modes + inline tag extraction + grep cache              | `src/mcp/tools/codebase.read.ts`, `src/mcp/utils/query-tags.ts`                                  |
-| 6   | Dashboard codebase tab + code graph + watcher controls                    | `src/dashboard/services/codebase.service.ts`, `src/dashboard/ui/src/lib/components/Code*.svelte` |
+| 1 | WASM grammar pipeline + `copy-grammar-wasm.sh` + `gen-bins.mjs` | `scripts/copy-grammar-wasm.sh`, `scripts/gen-bins.mjs`, `dist/grammars/` |
+| 2 | Repo scanner + worker pool + per-file timeout + batch upsert | `src/mcp/codebase-index/indexing-service.ts`, `src/mcp/codebase-index/parser.ts` |
+| 3 | `codebase_files`/`symbols`/`references` entities + migrations v01/v21/v23 | `src/mcp/entities/codebase*.ts`, `src/mcp/storage/migrations/` |
+| 4 | `codebase-index` status/index tools + staleness cache (30s TTL) | `src/mcp/tools/codebase.index.ts` |
+| 5 | `codebase-read` 5 modes + inline tag extraction + grep cache | `src/mcp/tools/codebase.read.ts`, `src/mcp/utils/query-tags.ts` |
+| 6 | Dashboard codebase tab + code graph + watcher controls | `src/dashboard/services/codebase.service.ts`, `src/dashboard/ui/src/lib/components/Code*.svelte` |
 
 ## 12. Cross-References
 

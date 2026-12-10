@@ -4,14 +4,14 @@
 
 ## Catalog
 
-| Module           | Feature                | Tools                                                                                    | Path                                                             |
+| Module | Feature | Tools | Path |
 | :--------------- | :--------------------- | :--------------------------------------------------------------------------------------- | :--------------------------------------------------------------- |
-| `memory`         | Memories               | `memory-read`, `memory-write`, `memory-delete`                                           | [memory/api-memory.md](memory/api-memory.md)                     |
-| `tasks`          | Tasks + Claims         | `task-read`, `task-write`, `task-delete`, `claim-manage`                                 | [tasks/api-tasks.md](tasks/api-tasks.md)                         |
-| `standards`      | Coding Standards       | `standard-read`, `standard-write`, `standard-delete`                                     | [standards/api-standards.md](standards/api-standards.md)         |
-| `codebase-index` | Codebase Index         | `codebase-index`, `codebase-read`                                                        | [codebase-index/api-codebase.md](codebase-index/api-codebase.md) |
-| `context`        | Context + Observations | `agent-context`, `synthesize`, `repo-summarize`, `observation-read`, `observation-write` | [context/api-context.md](context/api-context.md)                 |
-| `prompts`        | Prompts                | `prompt-read` (20th tool, alias for `prompts/*`)                                         | [prompts/api-prompts.md](prompts/api-prompts.md)                 |
+| `memory` | Memories | `memory-read`, `memory-write`, `memory-delete` | [memory/api-memory.md](memory/api-memory.md) |
+| `tasks` | Tasks + Claims | `task-read`, `task-write`, `task-delete`, `claim-manage` | [tasks/api-tasks.md](tasks/api-tasks.md) |
+| `standards` | Coding Standards | `standard-read`, `standard-write`, `standard-delete` | [standards/api-standards.md](standards/api-standards.md) |
+| `codebase-index` | Codebase Index | `codebase-index`, `codebase-read` | [codebase-index/api-codebase.md](codebase-index/api-codebase.md) |
+| `context` | Context + Observations | `agent-context`, `synthesize`, `repo-summarize`, `observation-read`, `observation-write` | [context/api-context.md](context/api-context.md) |
+| `prompts` | Prompts | `prompt-read` (20th tool, alias for `prompts/*`) | [prompts/api-prompts.md](prompts/api-prompts.md) |
 
 Total: **20 tools** across 6 API files. Each file contains 8 sections: Overview, Authentication, Parameters, Request Body, Responses, Usage Example, OpenAPI 3.0 YAML, Cross-References.
 

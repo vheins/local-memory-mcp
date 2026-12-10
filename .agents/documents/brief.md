@@ -35,15 +35,15 @@ See [Architecture Overview](design/architecture/architecture.md), [DB schema](de
 
 ## Tech Stack
 
-| Layer          | Choice                                                     |
+| Layer | Choice |
 | :------------- | :--------------------------------------------------------- |
-| Language       | TypeScript (Node 22, `tsup` + `vite`)                      |
-| Persistence    | SQLite (`better-sqlite3`, FTS5, WAL)                       |
-| Embeddings     | `@xenova/transformers` (`all-MiniLM-L6-v2`, 384-dim, ONNX) |
-| Frontend       | Svelte 5 + Vite, Express 5                                 |
-| Codebase parse | `web-tree-sitter` WASM (`dist/grammars/*.wasm`)            |
-| Protocol       | MCP SDK (stdio), Zod v4 validation                         |
-| Tests          | Vitest 4 (`forks` pool)                                    |
+| Language | TypeScript (Node 22, `tsup` + `vite`) |
+| Persistence | SQLite (`better-sqlite3`, FTS5, WAL) |
+| Embeddings | `@xenova/transformers` (`all-MiniLM-L6-v2`, 384-dim, ONNX) |
+| Frontend | Svelte 5 + Vite, Express 5 |
+| Codebase parse | `web-tree-sitter` WASM (`dist/grammars/*.wasm`) |
+| Protocol | MCP SDK (stdio), Zod v4 validation |
+| Tests | Vitest 4 (`forks` pool) |
 
 ## Links
 

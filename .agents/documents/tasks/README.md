@@ -6,22 +6,22 @@ Canonical docs live elsewhere — this index points to them, per the Documentati
 
 ## Structure
 
-| Path                                           | Content                                                                             | Status         |
+| Path | Content | Status |
 | :--------------------------------------------- | :---------------------------------------------------------------------------------- | :------------- |
-| [`backlog.md`](backlog.md)                     | Prioritized backlog P-01..P-05 (open gaps from the Phase 1 audit; P-04 Done-as-S01) | ✓ bridge       |
-| [`roadmap.md`](roadmap.md)                     | Timeline P0–P8A + S01..S04 (what shipped, what is partial/missing, what is next)    | ✓ bridge       |
-| [`sprints/manifest.md`](sprints/manifest.md)   | Sprint inventory (scope, cadence, Done definition) — authored in parallel           | planned        |
-| [`sprints/sprint-01.md`](sprints/sprint-01.md) | Sprint 01 — `application/` + `design/flows/` bridges (G3 gate)                      | planned (Done) |
+| [`backlog.md`](backlog.md) | Prioritized backlog P-01..P-05 (open gaps from the Phase 1 audit; P-04 Done-as-S01) | ✓ bridge |
+| [`roadmap.md`](roadmap.md) | Timeline P0–P8A + S01..S04 (what shipped, what is partial/missing, what is next) | ✓ bridge |
+| [`sprints/manifest.md`](sprints/manifest.md) | Sprint inventory (scope, cadence, Done definition) — authored in parallel | planned |
+| [`sprints/sprint-01.md`](sprints/sprint-01.md) | Sprint 01 — `application/` + `design/flows/` bridges (G3 gate) | planned (Done) |
 
 `sprints/` is created by the parallel sprint task; this README and the two sibling bridges reference `sprints/manifest.md` and `sprints/sprint-01.md` as the planned canonical locations. Do not duplicate sprint detail here — link to them.
 
 ## Canonical vs legacy
 
-| Location            | Role                                                         | Lifecycle                                                               | Author new work?                                                    |
+| Location | Role | Lifecycle | Author new work? |
 | :------------------ | :----------------------------------------------------------- | :---------------------------------------------------------------------- | :------------------------------------------------------------------ |
-| `tasks/` (this dir) | Canonical Phase 1 docs index (`backlog`/`roadmap`/`sprints`) | Maintained — single source for planning docs                            | **Yes** — backlog/roadmap/sprints only                              |
-| `../_tasks/`        | Legacy file-based fallback (MCP unavailable)                 | Frozen — one file: `testing-standardization.md` (REFACTOR-TST-000..014) | No — use MCP `task-write`; `_tasks/` is compat only via `BRIDGE.md` |
-| MCP runtime         | Live task store (SQLite `tasks` table)                       | Authoritative for execution                                             | Yes — via `task-write` (phase+title+description)                    |
+| `tasks/` (this dir) | Canonical Phase 1 docs index (`backlog`/`roadmap`/`sprints`) | Maintained — single source for planning docs | **Yes** — backlog/roadmap/sprints only |
+| `../_tasks/` | Legacy file-based fallback (MCP unavailable) | Frozen — one file: `testing-standardization.md` (REFACTOR-TST-000..014) | No — use MCP `task-write`; `_tasks/` is compat only via `BRIDGE.md` |
+| MCP runtime | Live task store (SQLite `tasks` table) | Authoritative for execution | Yes — via `task-write` (phase+title+description) |
 
 Legacy detail historically stayed in `../_tasks/testing-standardization.md` (13-task standardization initiative, source of backlog context; legacy fallback removed after the P-03 cutover). This `tasks/` surface summarizes and links — it does not re-author that file.
 

@@ -40,36 +40,36 @@ Structural consolidation (locations + naming) → Coverage gaps → CI gate → 
 
 ### 2.1 Framework & Tooling
 
-| Item           | Value                                                                       |
+| Item | Value |
 | :------------- | :-------------------------------------------------------------------------- |
-| Test runner    | **Vitest** `^4.1.7` (script: `npm run test` = `vitest --run`)               |
-| Coverage       | `@vitest/coverage-v8` `^4.1.7` installed, **no thresholds configured**      |
-| Property-based | `@fast-check/vitest` `^0.3.0` + `fast-check` `^4.6.0`                       |
-| UI test stack  | `jsdom` `^30` + `@testing-library/svelte` + `@testing-library/jest-dom`     |
-| Config files   | `vitest.config.ts` (pool `forks` for better-sqlite3 ESM; `testTimeout` 30s) |
-| Type-check     | `tsc --noEmit && tsc -p tsconfig.test.json && svelte-check`                 |
+| Test runner | **Vitest** `^4.1.7` (script: `npm run test` = `vitest --run`) |
+| Coverage | `@vitest/coverage-v8` `^4.1.7` installed, **no thresholds configured** |
+| Property-based | `@fast-check/vitest` `^0.3.0` + `fast-check` `^4.6.0` |
+| UI test stack | `jsdom` `^30` + `@testing-library/svelte` + `@testing-library/jest-dom` |
+| Config files | `vitest.config.ts` (pool `forks` for better-sqlite3 ESM; `testTimeout` 30s) |
+| Type-check | `tsc --noEmit && tsc -p tsconfig.test.json && svelte-check` |
 
 ### 2.2 Test Inventory (103 files)
 
-| Location                                         | Count | Notes                                                                                           |
+| Location | Count | Notes |
 | :----------------------------------------------- | :---- | :---------------------------------------------------------------------------------------------- |
-| `src/mcp/tests/`                                 | 62    | Server core (memory, tasks, standard, handoff, router, migrations, sqlite, soul-maintenance, …) |
-| `src/mcp/tests/codebase-index/`                  | 21    | Indexing, parser, search, trace, tools                                                          |
-| `src/dashboard/tests/`                           | 2     | `controllers.integration.test.ts` (1705 lines — god test), `codebase-api.integration.test.ts`   |
-| `src/dashboard/lib/`                             | 1     | `helpers.test.ts` (colocated)                                                                   |
-| `src/dashboard/ui/src/**/__tests__/` + colocated | 17    | Components, arena, kg, composables                                                              |
+| `src/mcp/tests/` | 62 | Server core (memory, tasks, standard, handoff, router, migrations, sqlite, soul-maintenance, …) |
+| `src/mcp/tests/codebase-index/` | 21 | Indexing, parser, search, trace, tools |
+| `src/dashboard/tests/` | 2 | `controllers.integration.test.ts` (1705 lines — god test), `codebase-api.integration.test.ts` |
+| `src/dashboard/lib/` | 1 | `helpers.test.ts` (colocated) |
+| `src/dashboard/ui/src/**/__tests__/` + colocated | 17 | Components, arena, kg, composables |
 
 ### 2.3 Naming & Location Conventions (current, mixed)
 
-| Convention                      | Example                                                               | Count   |
+| Convention | Example | Count |
 | :------------------------------ | :-------------------------------------------------------------------- | :------ |
-| Plain `X.test.ts` (centralized) | `src/mcp/tests/memory.write.test.ts`                                  | ~97     |
-| `*.integration.test.ts`         | `src/dashboard/tests/controllers.integration.test.ts`                 | 3       |
-| `e2e.test.ts`                   | `src/mcp/tests/e2e.test.ts`                                           | 2       |
-| `*.perf.test.ts`                | `src/dashboard/ui/src/lib/kg/__tests__/KGNeuralRenderer.perf.test.ts` | 1       |
-| snake_case legacy               | `src/mcp/tests/spec_compliance.test.ts`                               | 1       |
-| Colocated                       | `src/dashboard/lib/helpers.test.ts`                                   | 2       |
-| `__tests__/` dirs               | `src/dashboard/ui/src/components/__tests__/`                          | UI only |
+| Plain `X.test.ts` (centralized) | `src/mcp/tests/memory.write.test.ts` | ~97 |
+| `*.integration.test.ts` | `src/dashboard/tests/controllers.integration.test.ts` | 3 |
+| `e2e.test.ts` | `src/mcp/tests/e2e.test.ts` | 2 |
+| `*.perf.test.ts` | `src/dashboard/ui/src/lib/kg/__tests__/KGNeuralRenderer.perf.test.ts` | 1 |
+| snake_case legacy | `src/mcp/tests/spec_compliance.test.ts` | 1 |
+| Colocated | `src/dashboard/lib/helpers.test.ts` | 2 |
+| `__tests__/` dirs | `src/dashboard/ui/src/components/__tests__/` | UI only |
 
 ---
 
@@ -101,14 +101,14 @@ Structural consolidation (locations + naming) → Coverage gaps → CI gate → 
 
 ### 3.4 Coverage Gaps — Medium/High impact by risk
 
-| Module                         | Files without direct tests                                                                                                                                                                                                        | Risk                                                                               |
+| Module | Files without direct tests | Risk |
 | :----------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------- |
-| `src/mcp/utils/`               | `auto-infer`, `chunk`, `code-generator`, `constants`, `entity-ref`, `mcp-response`, `memory-utils`, `next-steps`, `normalize-args`, `pagination`, `purge-entity-cleanup`, `sql-builder`, `stopwords`, `summary`, `uuid`, `vector` | **High** (`uuid`, `sql-builder`, `pagination`, `vector` are used across the stack) |
-| `src/mcp/interfaces/`          | `express.ts`, `index.ts`, `prompt.ts`                                                                                                                                                                                             | Low                                                                                |
-| `src/dashboard/routes/` (10)   | all — covered only transitively via express integration tests                                                                                                                                                                     | Medium                                                                             |
-| `src/dashboard/services/` (10) | no standalone suites                                                                                                                                                                                                              | Medium                                                                             |
-| `src/dashboard/lib/`           | `context.ts`, `jsonApi.ts`, `interfaces.ts`                                                                                                                                                                                       | Medium                                                                             |
-| `src/mcp/prompts/`             | `loader.ts`, `registry.ts` (only 2 md definitions tested)                                                                                                                                                                         | Low                                                                                |
+| `src/mcp/utils/` | `auto-infer`, `chunk`, `code-generator`, `constants`, `entity-ref`, `mcp-response`, `memory-utils`, `next-steps`, `normalize-args`, `pagination`, `purge-entity-cleanup`, `sql-builder`, `stopwords`, `summary`, `uuid`, `vector` | **High** (`uuid`, `sql-builder`, `pagination`, `vector` are used across the stack) |
+| `src/mcp/interfaces/` | `express.ts`, `index.ts`, `prompt.ts` | Low |
+| `src/dashboard/routes/` (10) | all — covered only transitively via express integration tests | Medium |
+| `src/dashboard/services/` (10) | no standalone suites | Medium |
+| `src/dashboard/lib/` | `context.ts`, `jsonApi.ts`, `interfaces.ts` | Medium |
+| `src/mcp/prompts/` | `loader.ts`, `registry.ts` (only 2 md definitions tested) | Low |
 
 ---
 
@@ -142,23 +142,23 @@ Structural consolidation (locations + naming) → Coverage gaps → CI gate → 
 
 ## 6. Task Map (execution plan)
 
-| Task     | Title                                                | Phase          | Priority | Agent         | depends_on       |
+| Task | Title | Phase | Priority | Agent | depends_on |
 | :------- | :--------------------------------------------------- | :------------- | :------- | :------------ | :--------------- |
-| TST-001  | Define testing standards doc                         | Implementation | 5        | documentation | —                |
-| TST-002  | Fix stale doc paths (CONTRIBUTING, tdd.md)           | Implementation | 2        | documentation | —                |
-| TST-003  | Vitest coverage + grouping config                    | Implementation | 4        | backend       | TST-001          |
-| TST-004a | Unify server test location (→ `src/**/tests/`)       | Implementation | 4        | backend       | TST-001          |
-| TST-004b | Unify UI test location (`__tests__`)                 | Implementation | 4        | frontend      | TST-001          |
-| TST-005  | Normalize integration/e2e/perf naming (server)       | Implementation | 3        | backend       | TST-001          |
-| TST-006  | Unit tests: `src/mcp/utils/` (16 files)              | Implementation | 4        | backend       | TST-001          |
-| TST-007  | Unit tests: `src/mcp/interfaces/`                    | Implementation | 2        | backend       | TST-001          |
-| TST-008  | Tests: `src/dashboard/routes/`                       | Implementation | 3        | backend       | TST-001          |
-| TST-009  | Tests: `src/dashboard/services/`                     | Implementation | 3        | backend       | TST-001          |
-| TST-010  | Tests: `src/dashboard/lib/context.ts` + `jsonApi.ts` | Implementation | 3        | backend       | TST-001          |
-| TST-011  | Tests: `src/mcp/prompts/` loader + registry          | Implementation | 2        | backend       | TST-001          |
-| TST-012  | Full-suite green gate (post-consolidation)           | Testing        | 5        | tester        | TST-003..TST-011 |
-| TST-013  | CI test+coverage gate (GitHub Actions)               | Implementation | 4        | devops        | TST-003          |
-| TST-014  | `docs/testing.md` authoring                          | Implementation | 2        | documentation | TST-001, TST-012 |
+| TST-001 | Define testing standards doc | Implementation | 5 | documentation | — |
+| TST-002 | Fix stale doc paths (CONTRIBUTING, tdd.md) | Implementation | 2 | documentation | — |
+| TST-003 | Vitest coverage + grouping config | Implementation | 4 | backend | TST-001 |
+| TST-004a | Unify server test location (→ `src/**/tests/`) | Implementation | 4 | backend | TST-001 |
+| TST-004b | Unify UI test location (`__tests__`) | Implementation | 4 | frontend | TST-001 |
+| TST-005 | Normalize integration/e2e/perf naming (server) | Implementation | 3 | backend | TST-001 |
+| TST-006 | Unit tests: `src/mcp/utils/` (16 files) | Implementation | 4 | backend | TST-001 |
+| TST-007 | Unit tests: `src/mcp/interfaces/` | Implementation | 2 | backend | TST-001 |
+| TST-008 | Tests: `src/dashboard/routes/` | Implementation | 3 | backend | TST-001 |
+| TST-009 | Tests: `src/dashboard/services/` | Implementation | 3 | backend | TST-001 |
+| TST-010 | Tests: `src/dashboard/lib/context.ts` + `jsonApi.ts` | Implementation | 3 | backend | TST-001 |
+| TST-011 | Tests: `src/mcp/prompts/` loader + registry | Implementation | 2 | backend | TST-001 |
+| TST-012 | Full-suite green gate (post-consolidation) | Testing | 5 | tester | TST-003..TST-011 |
+| TST-013 | CI test+coverage gate (GitHub Actions) | Implementation | 4 | devops | TST-003 |
+| TST-014 | `docs/testing.md` authoring | Implementation | 2 | documentation | TST-001, TST-012 |
 
 Full task cards with acceptance criteria: **`../_tasks/testing-standardization.md`**
 

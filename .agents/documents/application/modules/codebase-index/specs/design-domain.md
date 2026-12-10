@@ -9,21 +9,21 @@ This document specifies the domain entities, value objects, and business rules f
 
 Represents a single source file discovered in the project directory tree.
 
-| Attribute       | Type             | Description                                           |
+| Attribute | Type | Description |
 | :-------------- | :--------------- | :---------------------------------------------------- |
-| `id`            | `UUID`           | Primary key (UUID v4).                                |
-| `projectPath`   | `string`         | Normalized absolute path to the project root.         |
-| `filePath`      | `string`         | Relative path from project root to the file.          |
-| `absolutePath`  | `string`         | Full resolved path (derived: projectPath + filePath). |
-| `language`      | `string`         | Detected language (e.g., `typescript`, `javascript`). |
-| `checksum`      | `string`         | SHA-256 hash of file content (for change detection).  |
-| `size`          | `number`         | File size in bytes.                                   |
-| `lineCount`     | `number`         | Total lines in file (computed during parse).          |
-| `status`        | `FileStatus`     | Current indexing state. See §2.1.                     |
-| `errorMessage`  | `string \| null` | Last parse error message (null if successful).        |
-| `lastIndexedAt` | `ISO-8601`       | Timestamp of last successful parse.                   |
-| `createdAt`     | `ISO-8601`       | Row creation timestamp.                               |
-| `updatedAt`     | `ISO-8601`       | Row last modified timestamp.                          |
+| `id` | `UUID` | Primary key (UUID v4). |
+| `projectPath` | `string` | Normalized absolute path to the project root. |
+| `filePath` | `string` | Relative path from project root to the file. |
+| `absolutePath` | `string` | Full resolved path (derived: projectPath + filePath). |
+| `language` | `string` | Detected language (e.g., `typescript`, `javascript`). |
+| `checksum` | `string` | SHA-256 hash of file content (for change detection). |
+| `size` | `number` | File size in bytes. |
+| `lineCount` | `number` | Total lines in file (computed during parse). |
+| `status` | `FileStatus` | Current indexing state. See §2.1. |
+| `errorMessage` | `string \| null` | Last parse error message (null if successful). |
+| `lastIndexedAt` | `ISO-8601` | Timestamp of last successful parse. |
+| `createdAt` | `ISO-8601` | Row creation timestamp. |
+| `updatedAt` | `ISO-8601` | Row last modified timestamp. |
 
 **Invariants:**
 
@@ -35,23 +35,23 @@ Represents a single source file discovered in the project directory tree.
 
 Represents a structural declaration extracted from source code (function, class, interface, enum, type alias, variable, method).
 
-| Attribute        | Type             | Description                                                           |
+| Attribute | Type | Description |
 | :--------------- | :--------------- | :-------------------------------------------------------------------- |
-| `id`             | `UUID`           | Primary key (UUID v4).                                                |
-| `fileId`         | `UUID`           | FK to `codebase_files(id)`. Parent file this symbol was found in.     |
-| `name`           | `string`         | Short identifier name (e.g., `formatOrder`).                          |
-| `kind`           | `SymbolKind`     | Type of symbol. See §2.2.                                             |
-| `qualifiedName`  | `string \| null` | Fully qualified name (e.g., `OrderService.formatOrder`).              |
-| `signature`      | `string \| null` | Human-readable signature (params + return type).                      |
-| `startLine`      | `number`         | Declaration start line (1-indexed).                                   |
-| `endLine`        | `number`         | Declaration end line (1-indexed).                                     |
-| `startColumn`    | `number`         | Declaration start column (1-indexed).                                 |
-| `endColumn`      | `number`         | Declaration end column (1-indexed).                                   |
-| `docComment`     | `string \| null` | JSDoc/TSDoc comment text associated with the symbol.                  |
-| `isExported`     | `boolean`        | Whether the symbol is exported from its module.                       |
-| `parentSymbolId` | `UUID \| null`   | FK to `codebase_symbols(id)`. Parent symbol (e.g., class for method). |
-| `metadata`       | `JSON \| null`   | Extra symbol attributes (e.g., visibility, isAsync, isStatic).        |
-| `createdAt`      | `ISO-8601`       | Row creation timestamp.                                               |
+| `id` | `UUID` | Primary key (UUID v4). |
+| `fileId` | `UUID` | FK to `codebase_files(id)`. Parent file this symbol was found in. |
+| `name` | `string` | Short identifier name (e.g., `formatOrder`). |
+| `kind` | `SymbolKind` | Type of symbol. See §2.2. |
+| `qualifiedName` | `string \| null` | Fully qualified name (e.g., `OrderService.formatOrder`). |
+| `signature` | `string \| null` | Human-readable signature (params + return type). |
+| `startLine` | `number` | Declaration start line (1-indexed). |
+| `endLine` | `number` | Declaration end line (1-indexed). |
+| `startColumn` | `number` | Declaration start column (1-indexed). |
+| `endColumn` | `number` | Declaration end column (1-indexed). |
+| `docComment` | `string \| null` | JSDoc/TSDoc comment text associated with the symbol. |
+| `isExported` | `boolean` | Whether the symbol is exported from its module. |
+| `parentSymbolId` | `UUID \| null` | FK to `codebase_symbols(id)`. Parent symbol (e.g., class for method). |
+| `metadata` | `JSON \| null` | Extra symbol attributes (e.g., visibility, isAsync, isStatic). |
+| `createdAt` | `ISO-8601` | Row creation timestamp. |
 
 **Invariants:**
 
@@ -65,16 +65,16 @@ Represents a structural declaration extracted from source code (function, class,
 
 Represents a directed relationship between two symbols (call, import, inheritance, etc.).
 
-| Attribute        | Type             | Description                                                    |
+| Attribute | Type | Description |
 | :--------------- | :--------------- | :------------------------------------------------------------- |
-| `id`             | `UUID`           | Primary key (UUID v4).                                         |
-| `sourceSymbolId` | `UUID`           | FK to `codebase_symbols(id)`. The caller/importer/child.       |
-| `targetSymbolId` | `UUID`           | FK to `codebase_symbols(id)`. The callee/importee/parent.      |
-| `relationType`   | `RelationType`   | Type of relationship. See §2.3.                                |
-| `fileId`         | `UUID`           | FK to `codebase_files(id)`. File where the relation was found. |
-| `sourceLine`     | `number \| null` | Line in source file where the relation occurs.                 |
-| `metadata`       | `JSON \| null`   | Extra relation attributes (e.g., namedImport, defaultImport).  |
-| `createdAt`      | `ISO-8601`       | Row creation timestamp.                                        |
+| `id` | `UUID` | Primary key (UUID v4). |
+| `sourceSymbolId` | `UUID` | FK to `codebase_symbols(id)`. The caller/importer/child. |
+| `targetSymbolId` | `UUID` | FK to `codebase_symbols(id)`. The callee/importee/parent. |
+| `relationType` | `RelationType` | Type of relationship. See §2.3. |
+| `fileId` | `UUID` | FK to `codebase_files(id)`. File where the relation was found. |
+| `sourceLine` | `number \| null` | Line in source file where the relation occurs. |
+| `metadata` | `JSON \| null` | Extra relation attributes (e.g., namedImport, defaultImport). |
+| `createdAt` | `ISO-8601` | Row creation timestamp. |
 
 **Invariants:**
 
@@ -86,20 +86,20 @@ Represents a directed relationship between two symbols (call, import, inheritanc
 
 Represents an indexing session/task for a project. Tracks the state of the indexing process.
 
-| Attribute       | Type               | Description                                                    |
+| Attribute | Type | Description |
 | :-------------- | :----------------- | :------------------------------------------------------------- |
-| `id`            | `UUID`             | Primary key (UUID v4).                                         |
-| `projectPath`   | `string`           | Absolute path to the indexed project root.                     |
-| `status`        | `IndexStatus`      | Current state. See §2.4.                                       |
-| `startedAt`     | `ISO-8601`         | When indexing began.                                           |
-| `completedAt`   | `ISO-8601 \| null` | When indexing finished (null if in progress or failed).        |
-| `fileCount`     | `number`           | Total number of files discovered.                              |
-| `symbolCount`   | `number`           | Total number of symbols extracted.                             |
-| `relationCount` | `number`           | Total number of relations resolved (Phase 1.1).                |
-| `errorCount`    | `number`           | Number of files that failed to parse.                          |
-| `duration`      | `number \| null`   | Total indexing duration in milliseconds (null if in progress). |
-| `createdAt`     | `ISO-8601`         | Row creation timestamp.                                        |
-| `updatedAt`     | `ISO-8601`         | Row last modified timestamp.                                   |
+| `id` | `UUID` | Primary key (UUID v4). |
+| `projectPath` | `string` | Absolute path to the indexed project root. |
+| `status` | `IndexStatus` | Current state. See §2.4. |
+| `startedAt` | `ISO-8601` | When indexing began. |
+| `completedAt` | `ISO-8601 \| null` | When indexing finished (null if in progress or failed). |
+| `fileCount` | `number` | Total number of files discovered. |
+| `symbolCount` | `number` | Total number of symbols extracted. |
+| `relationCount` | `number` | Total number of relations resolved (Phase 1.1). |
+| `errorCount` | `number` | Number of files that failed to parse. |
+| `duration` | `number \| null` | Total indexing duration in milliseconds (null if in progress). |
+| `createdAt` | `ISO-8601` | Row creation timestamp. |
+| `updatedAt` | `ISO-8601` | Row last modified timestamp. |
 
 **Invariants:**
 
@@ -113,14 +113,14 @@ Represents an indexing session/task for a project. Tracks the state of the index
 
 Enumeration of file indexing states.
 
-| Value      | Description                                             |
+| Value | Description |
 | :--------- | :------------------------------------------------------ |
-| `pending`  | File discovered but not yet indexed.                    |
-| `indexing` | File is currently being parsed.                         |
-| `indexed`  | File parsed successfully, symbols stored.               |
-| `failed`   | File parsing failed. `errorMessage` contains the error. |
-| `skipped`  | File intentionally skipped (binary, too large, etc.).   |
-| `stale`    | File changed since last index, needs re-index.          |
+| `pending` | File discovered but not yet indexed. |
+| `indexing` | File is currently being parsed. |
+| `indexed` | File parsed successfully, symbols stored. |
+| `failed` | File parsing failed. `errorMessage` contains the error. |
+| `skipped` | File intentionally skipped (binary, too large, etc.). |
+| `stale` | File changed since last index, needs re-index. |
 
 **State Transitions:**
 
@@ -136,43 +136,43 @@ stale → indexing → indexed
 
 Enumeration of symbol types extracted by tree-sitter.
 
-| Value       | tree-sitter Node Type             | Description                         |
+| Value | tree-sitter Node Type | Description |
 | :---------- | :-------------------------------- | :---------------------------------- |
-| `function`  | `function_declaration`            | Standalone function declaration.    |
-| `method`    | `method_definition`               | Method defined inside a class.      |
-| `class`     | `class_declaration`               | Class declaration.                  |
-| `interface` | `interface_declaration`           | Interface declaration (TypeScript). |
-| `type`      | `type_alias_declaration`          | Type alias (TypeScript).            |
-| `enum`      | `enum_declaration`                | Enum declaration (TypeScript).      |
-| `variable`  | `variable_declaration` (exported) | Exported variable/constant.         |
-| `module`    | `export default { ... }` (future) | Module-level re-exports.            |
+| `function` | `function_declaration` | Standalone function declaration. |
+| `method` | `method_definition` | Method defined inside a class. |
+| `class` | `class_declaration` | Class declaration. |
+| `interface` | `interface_declaration` | Interface declaration (TypeScript). |
+| `type` | `type_alias_declaration` | Type alias (TypeScript). |
+| `enum` | `enum_declaration` | Enum declaration (TypeScript). |
+| `variable` | `variable_declaration` (exported) | Exported variable/constant. |
+| `module` | `export default { ... }` (future) | Module-level re-exports. |
 
 ### 2.3 RelationType
 
 Enumeration of symbol relationships.
 
-| Value        | Direction       | Description                                       |
+| Value | Direction | Description |
 | :----------- | :-------------- | :------------------------------------------------ |
-| `calls`      | source → target | Source function calls target function.            |
-| `imports`    | source → target | Source file imports target symbol.                |
-| `extends`    | source → target | Source class extends target class.                |
-| `implements` | source → target | Source class implements target interface.         |
-| `member_of`  | source → target | Source method/variable is member of target class. |
-| `throws`     | source → target | Source function throws target error type.         |
-| `returns`    | source → target | Source function returns instance of target type.  |
-| `parameter`  | source → target | Source function takes parameter of target type.   |
+| `calls` | source → target | Source function calls target function. |
+| `imports` | source → target | Source file imports target symbol. |
+| `extends` | source → target | Source class extends target class. |
+| `implements` | source → target | Source class implements target interface. |
+| `member_of` | source → target | Source method/variable is member of target class. |
+| `throws` | source → target | Source function throws target error type. |
+| `returns` | source → target | Source function returns instance of target type. |
+| `parameter` | source → target | Source function takes parameter of target type. |
 
 ### 2.4 IndexStatus
 
 Enumeration of indexing session states.
 
-| Value         | Description                                      |
+| Value | Description |
 | :------------ | :----------------------------------------------- |
-| `queued`      | Index request received, not yet started.         |
-| `in_progress` | Indexing is actively running.                    |
-| `completed`   | Indexing finished successfully.                  |
-| `failed`      | Indexing terminated with an unrecoverable error. |
-| `cancelled`   | Indexing was cancelled by user/abort signal.     |
+| `queued` | Index request received, not yet started. |
+| `in_progress` | Indexing is actively running. |
+| `completed` | Indexing finished successfully. |
+| `failed` | Indexing terminated with an unrecoverable error. |
+| `cancelled` | Indexing was cancelled by user/abort signal. |
 
 ## 3. Entity Relationships
 

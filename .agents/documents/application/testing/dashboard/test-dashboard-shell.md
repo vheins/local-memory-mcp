@@ -12,24 +12,24 @@
 
 ## Matrix
 
-| ID       | Scenario                                               | Input                                                                                                                                       | Expected                                                                                                                                        | Type     |
+| ID | Scenario | Input | Expected | Type |
 | :------- | :----------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------- | :------- |
-| DSH-S-01 | `GET /api/memories?repo=X` repo-only aggregation       | Seed memories for `(vheins, app)` plus `(other, app)`; `GET /api/memories?repo=app`                                                         | Both returned (intentional `owner=""` merge by `MemoryService.list` with short `repo`); owner badge data present                                | positive |
-| DSH-S-02 | `GET /api/tasks?repo=X` returns tasks for repo         | Seed tasks for `repo=app` under two owners; `GET /api/tasks?repo=app`                                                                       | Array of tasks for that short `repo` (merged); pagination `limit` and `offset` honored                                                          | positive |
-| DSH-S-03 | Stats cache respects TTL                               | Two `GET /api/stats?repo=app` within `DASHBOARD_STATS_TTL_MS=30000` vs after TTL (plus `DASHBOARD_KG_TTL_MS`, `ARENA_OVERVIEW_TTL_MS=5000`) | First cached (no recompute); after TTL recomputed (TTL expiry advances with `vi.useFakeTimers()`)                                               | positive |
-| DSH-S-04 | `DASHBOARD_TOKEN` gate when set                        | `DASHBOARD_TOKEN=secret`; `GET /api/memories?repo=app` without token vs with `Authorization: Bearer secret`                                 | 401 without; 200 with correct token; wrong token → 401                                                                                          | positive |
-| DSH-S-05 | Open mode when no token                                | No `DASHBOARD_TOKEN` env; `GET /api/memories?repo=app` without `Authorization`                                                              | 200 — unauthenticated access allowed (none = open)                                                                                              | positive |
-| DSH-S-06 | Svelte shell renders TopBar plus navigation (STD-002)  | Mount `TopBar.svelte` under `// @vitest-environment jsdom` (FIRST line) via `@testing-library/svelte`                                       | TopBar renders; nav links present; accessibility and focus baseline (STD-002) satisfied                                                         | positive |
-| DSH-S-07 | Code-graph respects edge cap                           | Seed repo with more than 800 graph edges; `GET /api/code-graph?repo=app`                                                                    | At most `CODE_GRAPH_MAX_EDGES=400` edges returned; stable truncation                                                                            | positive |
-| DSH-S-08 | Knowledge-graph respects edge plus context caps        | Large KG with more than 4000 edges, more than 50 entities; `GET /api/kg/graph?repo=app`                                                     | At most `KG_MAX_GRAPH_EDGES=4000` edges; context enrichment at most `KG_MAX_CONTEXT_ENTITIES=50`, `KG_CONTEXT_TEXT_TOKENS=40`                   | positive |
-| DSH-S-09 | Missing `repo` param returns validation error          | `GET /api/memories` (no `repo`) or `GET /api/tasks` (no `repo`)                                                                             | `400 VALIDATION_ERROR` with error envelope `{"schema":"tool-error","code":"..."}`                                                               | negative |
-| DSH-S-10 | Unknown route returns 404                              | `GET /api/does-not-exist`                                                                                                                   | `404 NOT_FOUND` with error envelope                                                                                                             | negative |
-| DSH-S-11 | Body too large rejected                                | `POST /api/memories` (or any JSON route) with body larger than `DASHBOARD_JSON_LIMIT=50mb`                                                  | `413 Payload Too Large`                                                                                                                         | negative |
-| DSH-S-12 | CORS and host binding loopback default                 | `DASHBOARD_HOST=127.0.0.1` (default); request with non-loopback `Host` header                                                               | Bound only to loopback; explicit `0.0.0.0` required to expose; no CORS leak when loopback-only                                                  | security |
-| DSH-S-13 | Token not logged                                       | Request with `Authorization: Bearer secret` when `DASHBOARD_TOKEN` set                                                                      | Server logs (`action_log` and stdout) do not contain token value (no secret leak)                                                               | security |
-| DSH-S-14 | Cross-site scripting in memory content rendered safely | Memory with `content:"<script>alert(1)</script>"` displayed in Svelte list                                                                  | Rendered as escaped text; no script execution; `svelte-check` still passes                                                                      | security |
-| DSH-S-15 | Chaos: concurrent API calls under load                 | 50 parallel `GET /api/stats?repo=app` plus mixed `GET /api/memories?repo=app`                                                               | No `SQLITE_BUSY`; all 200-range responses; cache not corrupted; `WAL_CHECKPOINT_INTERVAL_MS=10000` honored                                      | chaos    |
-| DSH-S-16 | Chaos: `ensureDashboardBuild` stale bundle recovery    | Delete `dist/dashboard/public/` then launch `bin/mcp-memory-dashboard.js` with UI source newer than bundle                                  | Bin rebuilds via `vite build` (installed package without `src/` skips rebuild); if build fails, throws with actionable message (not silent 404) | chaos    |
+| DSH-S-01 | `GET /api/memories?repo=X` repo-only aggregation | Seed memories for `(vheins, app)` plus `(other, app)`; `GET /api/memories?repo=app` | Both returned (intentional `owner=""` merge by `MemoryService.list` with short `repo`); owner badge data present | positive |
+| DSH-S-02 | `GET /api/tasks?repo=X` returns tasks for repo | Seed tasks for `repo=app` under two owners; `GET /api/tasks?repo=app` | Array of tasks for that short `repo` (merged); pagination `limit` and `offset` honored | positive |
+| DSH-S-03 | Stats cache respects TTL | Two `GET /api/stats?repo=app` within `DASHBOARD_STATS_TTL_MS=30000` vs after TTL (plus `DASHBOARD_KG_TTL_MS`, `ARENA_OVERVIEW_TTL_MS=5000`) | First cached (no recompute); after TTL recomputed (TTL expiry advances with `vi.useFakeTimers()`) | positive |
+| DSH-S-04 | `DASHBOARD_TOKEN` gate when set | `DASHBOARD_TOKEN=secret`; `GET /api/memories?repo=app` without token vs with `Authorization: Bearer secret` | 401 without; 200 with correct token; wrong token → 401 | positive |
+| DSH-S-05 | Open mode when no token | No `DASHBOARD_TOKEN` env; `GET /api/memories?repo=app` without `Authorization` | 200 — unauthenticated access allowed (none = open) | positive |
+| DSH-S-06 | Svelte shell renders TopBar plus navigation (STD-002) | Mount `TopBar.svelte` under `// @vitest-environment jsdom` (FIRST line) via `@testing-library/svelte` | TopBar renders; nav links present; accessibility and focus baseline (STD-002) satisfied | positive |
+| DSH-S-07 | Code-graph respects edge cap | Seed repo with more than 800 graph edges; `GET /api/code-graph?repo=app` | At most `CODE_GRAPH_MAX_EDGES=400` edges returned; stable truncation | positive |
+| DSH-S-08 | Knowledge-graph respects edge plus context caps | Large KG with more than 4000 edges, more than 50 entities; `GET /api/kg/graph?repo=app` | At most `KG_MAX_GRAPH_EDGES=4000` edges; context enrichment at most `KG_MAX_CONTEXT_ENTITIES=50`, `KG_CONTEXT_TEXT_TOKENS=40` | positive |
+| DSH-S-09 | Missing `repo` param returns validation error | `GET /api/memories` (no `repo`) or `GET /api/tasks` (no `repo`) | `400 VALIDATION_ERROR` with error envelope `{"schema":"tool-error","code":"..."}` | negative |
+| DSH-S-10 | Unknown route returns 404 | `GET /api/does-not-exist` | `404 NOT_FOUND` with error envelope | negative |
+| DSH-S-11 | Body too large rejected | `POST /api/memories` (or any JSON route) with body larger than `DASHBOARD_JSON_LIMIT=50mb` | `413 Payload Too Large` | negative |
+| DSH-S-12 | CORS and host binding loopback default | `DASHBOARD_HOST=127.0.0.1` (default); request with non-loopback `Host` header | Bound only to loopback; explicit `0.0.0.0` required to expose; no CORS leak when loopback-only | security |
+| DSH-S-13 | Token not logged | Request with `Authorization: Bearer secret` when `DASHBOARD_TOKEN` set | Server logs (`action_log` and stdout) do not contain token value (no secret leak) | security |
+| DSH-S-14 | Cross-site scripting in memory content rendered safely | Memory with `content:"<script>alert(1)</script>"` displayed in Svelte list | Rendered as escaped text; no script execution; `svelte-check` still passes | security |
+| DSH-S-15 | Chaos: concurrent API calls under load | 50 parallel `GET /api/stats?repo=app` plus mixed `GET /api/memories?repo=app` | No `SQLITE_BUSY`; all 200-range responses; cache not corrupted; `WAL_CHECKPOINT_INTERVAL_MS=10000` honored | chaos |
+| DSH-S-16 | Chaos: `ensureDashboardBuild` stale bundle recovery | Delete `dist/dashboard/public/` then launch `bin/mcp-memory-dashboard.js` with UI source newer than bundle | Bin rebuilds via `vite build` (installed package without `src/` skips rebuild); if build fails, throws with actionable message (not silent 404) | chaos |
 
 ## Helpers
 
@@ -40,14 +40,14 @@
 
 ## Environment
 
-| Variable                 | Default            | Relevance                                                           |
+| Variable | Default | Relevance |
 | :----------------------- | :----------------- | :------------------------------------------------------------------ |
-| `PORT`                   | `3456`             | Express bind port; tests use in-memory server without real bind     |
-| `DASHBOARD_HOST`         | `127.0.0.1`        | Loopback-only by default; DSH-S-12 asserts no non-loopback exposure |
-| `DASHBOARD_TOKEN`        | `""` (none = open) | Bearer gate; DSH-S-04 and DSH-S-05                                  |
-| `DASHBOARD_STATS_TTL_MS` | `30000`            | Stats cache TTL; DSH-S-03                                           |
-| `CODE_GRAPH_MAX_EDGES`   | `400`              | Dashboard code-graph edge cap; DSH-S-07                             |
-| `KG_MAX_GRAPH_EDGES`     | `4000`             | KG graph edge cap; DSH-S-08                                         |
+| `PORT` | `3456` | Express bind port; tests use in-memory server without real bind |
+| `DASHBOARD_HOST` | `127.0.0.1` | Loopback-only by default; DSH-S-12 asserts no non-loopback exposure |
+| `DASHBOARD_TOKEN` | `""` (none = open) | Bearer gate; DSH-S-04 and DSH-S-05 |
+| `DASHBOARD_STATS_TTL_MS` | `30000` | Stats cache TTL; DSH-S-03 |
+| `CODE_GRAPH_MAX_EDGES` | `400` | Dashboard code-graph edge cap; DSH-S-07 |
+| `KG_MAX_GRAPH_EDGES` | `4000` | KG graph edge cap; DSH-S-08 |
 
 ## Notes
 

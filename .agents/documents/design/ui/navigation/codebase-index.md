@@ -43,10 +43,10 @@ flowchart LR
 
 ### Affected Files
 
-| File                                             | Change                                                                   |
+| File | Change |
 | :----------------------------------------------- | :----------------------------------------------------------------------- |
-| `src/dashboard/ui/src/lib/composables/useApp.ts` | Add `codebase` to `TABS` array between `standards` and `handoffs`        |
-| `src/dashboard/ui/src/App.svelte`                | Add `{#if $activeTab === "codebase"}` block, import `CodebaseTab.svelte` |
+| `src/dashboard/ui/src/lib/composables/useApp.ts` | Add `codebase` to `TABS` array between `standards` and `handoffs` |
+| `src/dashboard/ui/src/App.svelte` | Add `{#if $activeTab === "codebase"}` block, import `CodebaseTab.svelte` |
 
 ---
 
@@ -64,12 +64,12 @@ flowchart LR
     end
 ```
 
-| Route                                         | Description                                           | State                                     |
+| Route | Description | State |
 | :-------------------------------------------- | :---------------------------------------------------- | :---------------------------------------- |
-| `/codebase/{projectSlug}`                     | Codebase tab with file tree visible, no file selected | `activeTab = "codebase"`, no query params |
-| `/codebase/{projectSlug}/{filePath}`          | File selected and displayed in main area              | `activeFile` set to `filePath`            |
-| `/codebase/{projectSlug}?search={query}`      | Search results shown for query                        | `searchQuery` set, `mainTab = "results"`  |
-| `/codebase/{projectSlug}?symbol={symbolName}` | Symbol detail panel open for symbol                   | `activeSymbol` set, `rightTab = "detail"` |
+| `/codebase/{projectSlug}` | Codebase tab with file tree visible, no file selected | `activeTab = "codebase"`, no query params |
+| `/codebase/{projectSlug}/{filePath}` | File selected and displayed in main area | `activeFile` set to `filePath` |
+| `/codebase/{projectSlug}?search={query}` | Search results shown for query | `searchQuery` set, `mainTab = "results"` |
+| `/codebase/{projectSlug}?symbol={symbolName}` | Symbol detail panel open for symbol | `activeSymbol` set, `rightTab = "detail"` |
 
 **Note:** Since the dashboard is a client-side SPA without a router, routes map to `activeTab` store values. The URL is not manipulated directly in v1. These routes define the **logical state model** for the tab. A future enhancement may add `window.history` integration for deep-linking.
 
@@ -93,12 +93,12 @@ interface CodebaseRouteState {
 Dashboard > Codebase > {Project} > {File}
 ```
 
-| Level | Label       | Link                                        | Visibility                   |
+| Level | Label | Link | Visibility |
 | :---- | :---------- | :------------------------------------------ | :--------------------------- |
-| 1     | Dashboard   | `/` (activates Dashboard tab)               | Always                       |
-| 2     | Codebase    | `/codebase/{projectSlug}`                   | Always when on Codebase tab  |
-| 3     | `{Project}` | Project name (e.g., `local-memory-mcp`)     | Always                       |
-| 4     | `{File}`    | Relative file path (e.g., `src/App.svelte`) | Only when a file is selected |
+| 1 | Dashboard | `/` (activates Dashboard tab) | Always |
+| 2 | Codebase | `/codebase/{projectSlug}` | Always when on Codebase tab |
+| 3 | `{Project}` | Project name (e.g., `local-memory-mcp`) | Always |
+| 4 | `{File}` | Relative file path (e.g., `src/App.svelte`) | Only when a file is selected |
 
 The breadcrumb is rendered in the **top bar** of the Codebase tab (within the tab content, not the global top bar).
 
@@ -108,11 +108,11 @@ The breadcrumb is rendered in the **top bar** of the Codebase tab (within the ta
 
 A back button appears in the following contexts:
 
-| Context                            | Location             | Behavior                                           |
+| Context | Location | Behavior |
 | :--------------------------------- | :------------------- | :------------------------------------------------- |
 | Symbol detail active (from search) | Right panel top-left | Goes back to search results, clears `activeSymbol` |
-| File viewer active (from tree)     | Main area top-left   | Goes to tree root, clears `activeFile`             |
-| Search results visible             | Main area top-left   | Clears `searchQuery`, returns to file view         |
+| File viewer active (from tree) | Main area top-left | Goes to tree root, clears `activeFile` |
+| Search results visible | Main area top-left | Clears `searchQuery`, returns to file view |
 
 The back label is context-aware:
 
@@ -138,20 +138,20 @@ The existing detail drawer is **not reused** for symbol details. The Codebase ta
 
 ### 5.4 Cross-tab Linking
 
-| From Tab            | To Codebase | Mechanism                                       |
+| From Tab | To Codebase | Mechanism |
 | :------------------ | :---------- | :---------------------------------------------- |
-| **Memories**        | —           | No cross-link (memories are semantic, not code) |
-| **Tasks**           | —           | Future: task could reference a code symbol      |
-| **Standards**       | —           | Future: standard could link to code location    |
-| **Handoffs**        | —           | No cross-link                                   |
-| **Knowledge Graph** | —           | Future: KG entity could link to code definition |
+| **Memories** | — | No cross-link (memories are semantic, not code) |
+| **Tasks** | — | Future: task could reference a code symbol |
+| **Standards** | — | Future: standard could link to code location |
+| **Handoffs** | — | No cross-link |
+| **Knowledge Graph** | — | Future: KG entity could link to code definition |
 
 ---
 
 ## 6. Keyboard Shortcuts
 
 | Shortcut | Action |
-|:---|:---|:---|
+| :--- | :--- | :--- |
 | `Ctrl+K` / `Cmd+K` | Focus search bar |
 | `Ctrl+Enter` | Trigger re-index (with confirmation) |
 | `Escape` | Close detail panel / clear search |

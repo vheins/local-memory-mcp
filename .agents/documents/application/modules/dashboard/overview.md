@@ -8,10 +8,10 @@ Workspace-first via `WorkspaceSwitcher` (9 shared primitives, lazy route splitti
 
 ## Key routes
 
-| Concern | Path                                                                                            |
+| Concern | Path |
 | :------ | :---------------------------------------------------------------------------------------------- |
-| Server  | `src/dashboard/server.ts` (entry), `src/dashboard/routes/*.ts`                                  |
-| UI      | `src/dashboard/ui/src/App.svelte`, `src/dashboard/ui/src/lib/`, `views/`                        |
-| API     | `/api/memories`, `/api/tasks`, `/api/codebase/*`, `/api/queue/*`, `/api/health`, `/api/metrics` |
+| Server | `src/dashboard/server.ts` (entry), `src/dashboard/routes/*.ts` |
+| UI | `src/dashboard/ui/src/App.svelte`, `src/dashboard/ui/src/lib/`, `views/` |
+| API | `/api/memories`, `/api/tasks`, `/api/codebase/*`, `/api/queue/*`, `/api/health`, `/api/metrics` |
 
 Build: `npm run build` (vite + tsup + `scripts/copy-grammar-wasm.sh` + `scripts/gen-bins.mjs`). Dev: `npm run dashboard:dev` (:5173 proxy → :3456). See [brief.md](../../../brief.md) and [design/ui/](../../../design/ui/).

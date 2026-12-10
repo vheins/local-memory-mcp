@@ -564,12 +564,12 @@ ORDER BY cs.name;
 
 For a typical TypeScript project:
 
-| Project Size | Files  | Symbols (approx) | Relations (approx) | DB Size (approx) |
+| Project Size | Files | Symbols (approx) | Relations (approx) | DB Size (approx) |
 | :----------- | :----- | :--------------- | :----------------- | :--------------- |
-| Small        | 100    | 1,500            | 3,000              | ~2 MB            |
-| Medium       | 1,000  | 15,000           | 30,000             | ~15 MB           |
-| Large        | 5,000  | 75,000           | 150,000            | ~50 MB           |
-| Very Large   | 20,000 | 300,000          | 600,000            | ~150 MB          |
+| Small | 100 | 1,500 | 3,000 | ~2 MB |
+| Medium | 1,000 | 15,000 | 30,000 | ~15 MB |
+| Large | 5,000 | 75,000 | 150,000 | ~50 MB |
+| Very Large | 20,000 | 300,000 | 600,000 | ~150 MB |
 
 These estimates include index overhead. Symbols average ~500 bytes per row, relations ~200 bytes per row.
 

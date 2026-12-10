@@ -6,30 +6,30 @@
 
 The Memory module provides durable, scoped storage with hybrid search.
 
-| Tool            | Kind  | Auto-infer Mode                                                            | Description                 |
+| Tool | Kind | Auto-infer Mode | Description |
 | :-------------- | :---- | :------------------------------------------------------------------------- | :-------------------------- |
-| `memory-read`   | read  | `query`→search, `id`/`code`→detail, none→recap                             | FTS5 + vector hybrid search |
-| `memory-write`  | write | `content`→create, `id`/`code`→update, `acknowledge`→ack, `memories[]`→bulk | Create/update/acknowledge   |
-| `memory-delete` | write | `id`/`code`/`ids`/`codes`                                                  | Soft-delete (archive)       |
+| `memory-read` | read | `query`→search, `id`/`code`→detail, none→recap | FTS5 + vector hybrid search |
+| `memory-write` | write | `content`→create, `id`/`code`→update, `acknowledge`→ack, `memories[]`→bulk | Create/update/acknowledge |
+| `memory-delete` | write | `id`/`code`/`ids`/`codes` | Soft-delete (archive) |
 
 Search scoring: FTS5 `unicode61` tokenizer with `*` prefix matching (40% lexical) + semantic vector cosine (30%) + recency (15%) + importance (15%). Embeddings offloaded to async queue — searchability window <1s after write (migration v9). Vectors use `Xenova/all-MiniLM-L6-v2` via `@xenova/transformers`.
 
-| Field        | Values                                                        | Notes                                         |
+| Field | Values | Notes |
 | :----------- | :------------------------------------------------------------ | :-------------------------------------------- |
-| `type`       | `code_fact`, `decision`, `mistake`, `pattern`, `task_archive` | Required on create                            |
-| `importance` | `1`–`5`                                                       | 1=low, 5=critical                             |
-| `scope`      | `{ owner, repo }`                                             | Data boundary, e.g. `vheins/local-memory-mcp` |
-| `tags`       | `string[]`                                                    | Free-form, e.g. `["auth","jwt"]`              |
-| `is_global`  | `boolean`                                                     | Cross-repo visibility                         |
+| `type` | `code_fact`, `decision`, `mistake`, `pattern`, `task_archive` | Required on create |
+| `importance` | `1`–`5` | 1=low, 5=critical |
+| `scope` | `{ owner, repo }` | Data boundary, e.g. `vheins/local-memory-mcp` |
+| `tags` | `string[]` | Free-form, e.g. `["auth","jwt"]` |
+| `is_global` | `boolean` | Cross-repo visibility |
 
 Status: `active` | `archived`. Global reads use `((owner=? AND repo=?) OR is_global=1)`.
 
 ## 2. Authentication
 
-| Surface                        | Auth                       | Details                                                |
+| Surface | Auth | Details |
 | :----------------------------- | :------------------------- | :----------------------------------------------------- |
-| MCP stdio                      | None                       | No Bearer. Session `owner`/`repo` from `git remote -v` |
-| Dashboard REST `/api/memories` | Optional `DASHBOARD_TOKEN` | `Authorization: Bearer <token>`. Unset = open          |
+| MCP stdio | None | No Bearer. Session `owner`/`repo` from `git remote -v` |
+| Dashboard REST `/api/memories` | Optional `DASHBOARD_TOKEN` | `Authorization: Bearer <token>`. Unset = open |
 
 Runtime `MCP_RUNTIME_PROFILE`: `minimal` (lexical only), `balanced` (on-demand), `full` (eager, default). Semantic degrades to lexical when unavailable.
 
@@ -37,57 +37,57 @@ Runtime `MCP_RUNTIME_PROFILE`: `minimal` (lexical only), `balanced` (on-demand),
 
 ### memory-read
 
-| Name               | Type            | Required | Default | Description                                                               |
+| Name | Type | Required | Default | Description |
 | :----------------- | :-------------- | :------- | :------ | :------------------------------------------------------------------------ |
-| `query`            | `string`        | No       | —       | Keyword search. Inline `key:value` tags extracted (`tag:a,b`, `lang:php`) |
-| `id`               | `string` UUID   | No       | —       | Single detail lookup                                                      |
-| `code`             | `string` ≤20    | No       | —       | Short code detail lookup                                                  |
-| `ids` / `codes`    | `string[]`      | No       | —       | Bulk detail                                                               |
-| `owner` / `repo`   | `string`        | No       | session | Scope override                                                            |
-| `limit`            | `integer` 1–100 | No       | `5`     | Max results                                                               |
-| `offset`           | `integer` ≥0    | No       | `0`     | Pagination                                                                |
-| `include_archived` | `boolean`       | No       | `false` | Include archived                                                          |
-| `json`             | `boolean`       | No       | `false` | Structured output                                                         |
+| `query` | `string` | No | — | Keyword search. Inline `key:value` tags extracted (`tag:a,b`, `lang:php`) |
+| `id` | `string` UUID | No | — | Single detail lookup |
+| `code` | `string` ≤20 | No | — | Short code detail lookup |
+| `ids` / `codes` | `string[]` | No | — | Bulk detail |
+| `owner` / `repo` | `string` | No | session | Scope override |
+| `limit` | `integer` 1–100 | No | `5` | Max results |
+| `offset` | `integer` ≥0 | No | `0` | Pagination |
+| `include_archived` | `boolean` | No | `false` | Include archived |
+| `json` | `boolean` | No | `false` | Structured output |
 
 Auto-infer: `query` present forces search; `id`/`code`/`ids`/`codes` forces detail; neither returns recap (stats + recent).
 
 ### memory-write
 
-| Name          | Type                                | Required (create) | Description                                               |
+| Name | Type | Required (create) | Description |
 | :------------ | :---------------------------------- | :---------------- | :-------------------------------------------------------- |
-| `type`        | `enum`                              | Yes               | `code_fact`/`decision`/`mistake`/`pattern`/`task_archive` |
-| `title`       | `string` 3–255                      | Yes               | Concise title                                             |
-| `content`     | `string` ≥10                        | Yes               | Body                                                      |
-| `importance`  | `integer` 1–5                       | Yes               | Priority                                                  |
-| `scope`       | `{owner,repo}`                      | Yes               | Boundary                                                  |
-| `tags`        | `string[]`                          | No                | Tags                                                      |
-| `code` / `id` | `string`                            | No                | Identify target for update/ack                            |
-| `acknowledge` | `used`/`irrelevant`/`contradictory` | No                | Mark consumed                                             |
-| `memories`    | `object[]`                          | No                | Bulk items                                                |
-| `ttlDays`     | `integer` ≥1                        | No                | TTL                                                       |
-| `is_global`   | `boolean`                           | No                | Global flag                                               |
+| `type` | `enum` | Yes | `code_fact`/`decision`/`mistake`/`pattern`/`task_archive` |
+| `title` | `string` 3–255 | Yes | Concise title |
+| `content` | `string` ≥10 | Yes | Body |
+| `importance` | `integer` 1–5 | Yes | Priority |
+| `scope` | `{owner,repo}` | Yes | Boundary |
+| `tags` | `string[]` | No | Tags |
+| `code` / `id` | `string` | No | Identify target for update/ack |
+| `acknowledge` | `used`/`irrelevant`/`contradictory` | No | Mark consumed |
+| `memories` | `object[]` | No | Bulk items |
+| `ttlDays` | `integer` ≥1 | No | TTL |
+| `is_global` | `boolean` | No | Global flag |
 
 ### memory-delete
 
-| Name                            | Type      | Required     | Description           |
+| Name | Type | Required | Description |
 | :------------------------------ | :-------- | :----------- | :-------------------- |
-| `owner` / `repo`                | `string`  | Yes          | Scope                 |
-| `id` / `code` / `ids` / `codes` | `string`  | One required | Target (UUID or code) |
-| `json`                          | `boolean` | No           | Structured flag       |
+| `owner` / `repo` | `string` | Yes | Scope |
+| `id` / `code` / `ids` / `codes` | `string` | One required | Target (UUID or code) |
+| `json` | `boolean` | No | Structured flag |
 
 ## 4. Request Body
 
 Content-Type: `application/json` via `tools/call` (`params.name` + `params.arguments`).
 
-| Field        | Type      | Required   | Schema                                                  |
+| Field | Type | Required | Schema |
 | :----------- | :-------- | :--------- | :------------------------------------------------------ |
-| `query`      | `string`  | No         | Search trigger                                          |
-| `type`       | `string`  | Create:Yes | `enum[code_fact,decision,mistake,pattern,task_archive]` |
-| `title`      | `string`  | Create:Yes | `3–255`                                                 |
-| `content`    | `string`  | Create:Yes | `≥10`                                                   |
-| `importance` | `integer` | Create:Yes | `1–5`                                                   |
-| `scope`      | `object`  | Create:Yes | `{owner, repo}`                                         |
-| `tags`       | `array`   | No         | `string[]`                                              |
+| `query` | `string` | No | Search trigger |
+| `type` | `string` | Create:Yes | `enum[code_fact,decision,mistake,pattern,task_archive]` |
+| `title` | `string` | Create:Yes | `3–255` |
+| `content` | `string` | Create:Yes | `≥10` |
+| `importance` | `integer` | Create:Yes | `1–5` |
+| `scope` | `object` | Create:Yes | `{owner, repo}` |
+| `tags` | `array` | No | `string[]` |
 
 Create requires `type` + `title` + `content` + `importance` + `scope`; update requires `id` or `code`.
 
@@ -332,12 +332,12 @@ components:
 
 ## 8. Cross-References
 
-| Link                                                                            | Description                      |
+| Link | Description |
 | :------------------------------------------------------------------------------ | :------------------------------- |
-| `../../modules/memory/overview.md`                                              | Memory module overview           |
-| `../../../src/mcp/prompts/server/instructions.md`                               | Canonical 20-tool contract       |
-| `../../../src/mcp/tools/schemas/memory.ts`                                      | Zod source of truth              |
-| `../../../src/mcp/types/tool-definitions/memory.ts`                             | Derived JSON Schema              |
-| `../tasks/api-tasks.md`                                                         | Task API (task_archive memories) |
-| `../context/api-context.md`                                                     | agent-context / synthesize       |
-| `../../design/decisions/ADR-008-global-vs-scoped-ownership-and-dashboard-repo-view.md` | Scoping ADR                      |
+| `../../modules/memory/overview.md` | Memory module overview |
+| `../../../src/mcp/prompts/server/instructions.md` | Canonical 20-tool contract |
+| `../../../src/mcp/tools/schemas/memory.ts` | Zod source of truth |
+| `../../../src/mcp/types/tool-definitions/memory.ts` | Derived JSON Schema |
+| `../tasks/api-tasks.md` | Task API (task_archive memories) |
+| `../context/api-context.md` | agent-context / synthesize |
+| `../../design/decisions/ADR-008-global-vs-scoped-ownership-and-dashboard-repo-view.md` | Scoping ADR |

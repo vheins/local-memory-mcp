@@ -19,21 +19,21 @@ The system implements a local-first Model Context Protocol (MCP) server designed
 
 ### `memories` Table
 
-| Column                             | Type         | Description                                         |
+| Column | Type | Description |
 | :--------------------------------- | :----------- | :-------------------------------------------------- |
-| id                                 | TEXT (UUID)  | PK                                                  |
-| type                               | TEXT         | code_fact, decision, mistake, pattern, task_archive |
-| title                              | TEXT         | Short descriptor (3-255 chars)                      |
-| content                            | TEXT         | Body (min 10 chars)                                 |
-| importance                         | INTEGER      | 1-5 Ranking                                         |
-| is_global                          | BOOLEAN      | Cross-repo visibility                               |
-| scope_owner/scope_repo             | TEXT         | Repository scoping                                  |
-| tags                               | TEXT (JSON)  | Tech-stack markers                                  |
-| metadata                           | TEXT (JSON)  | Agent, role, model, etc.                            |
-| supersedes                         | TEXT         | UUID of superseded memory                           |
-| expires_at                         | TEXT         | TTL timestamp                                       |
-| hit_count/recall_count/recall_rate | INTEGER/REAL | Usage statistics                                    |
-| status                             | TEXT         | active, archived                                    |
+| id | TEXT (UUID) | PK |
+| type | TEXT | code_fact, decision, mistake, pattern, task_archive |
+| title | TEXT | Short descriptor (3-255 chars) |
+| content | TEXT | Body (min 10 chars) |
+| importance | INTEGER | 1-5 Ranking |
+| is_global | BOOLEAN | Cross-repo visibility |
+| scope_owner/scope_repo | TEXT | Repository scoping |
+| tags | TEXT (JSON) | Tech-stack markers |
+| metadata | TEXT (JSON) | Agent, role, model, etc. |
+| supersedes | TEXT | UUID of superseded memory |
+| expires_at | TEXT | TTL timestamp |
+| hit_count/recall_count/recall_rate | INTEGER/REAL | Usage statistics |
+| status | TEXT | active, archived |
 
 ### Additional Tables
 

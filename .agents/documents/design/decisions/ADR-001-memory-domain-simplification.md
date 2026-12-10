@@ -49,18 +49,18 @@ Analysis shows:
 
 ### Mapping Detail
 
-| New Tool        | Covers                                                | How to Infer                                                                                   |
+| New Tool | Covers | How to Infer |
 | --------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `memory-write`  | `memory-store`, `memory-update`, `memory-acknowledge` | `content` → create; `id`+`acknowledge` → acknowledge; `id`+field → update; `memories[]` → bulk |
-| `memory-read`   | `memory-search`, `memory-detail`, `memory-recap`      | `query` → search; `id`/`code` → get detail single; `ids`/`codes` → detail bulk; empty → recap  |
-| `memory-delete` | `memory-delete` (existing)                            | `id`/`code` → single; `ids`/`codes` → bulk                                                     |
+| `memory-write` | `memory-store`, `memory-update`, `memory-acknowledge` | `content` → create; `id`+`acknowledge` → acknowledge; `id`+field → update; `memories[]` → bulk |
+| `memory-read` | `memory-search`, `memory-detail`, `memory-recap` | `query` → search; `id`/`code` → get detail single; `ids`/`codes` → detail bulk; empty → recap |
+| `memory-delete` | `memory-delete` (existing) | `id`/`code` → single; `ids`/`codes` → bulk |
 
 ### Tools Moved
 
-| Tool                                  | New Domain    | Reason                                        |
+| Tool | New Domain | Reason |
 | ------------------------------------- | ------------- | --------------------------------------------- |
-| `memory-synthesize` → `synthesize`    | Agent Context | Composite orchestration, require LLM sampling |
-| `memory-summarize` → `repo-summarize` | Agent Context | Operation on the summaries table, not memory  |
+| `memory-synthesize` → `synthesize` | Agent Context | Composite orchestration, require LLM sampling |
+| `memory-summarize` → `repo-summarize` | Agent Context | Operation on the summaries table, not memory |
 
 ## Consequences
 

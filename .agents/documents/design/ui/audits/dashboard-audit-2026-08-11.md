@@ -14,19 +14,19 @@
 
 Dashboard **sehat secara teknis** — 0 error JS, 0 request 4xx/5xx di seluruh 11 view, tidak ada horizontal scroll di viewport 390px, dan 9/11 view memenuhi aturan "satu h1 per tab". Namun ada **3 masalah P1** yang menghalangi kualitas: bundle produksi **stale** (Queue view unreachable), dan 2 view (Reference, Codebase empty state) melanggar hierarki heading.
 
-| View            | User (1-5) | Dev (1-5) | Status STD-002            |
+| View | User (1-5) | Dev (1-5) | Status STD-002 |
 | :-------------- | :--------- | :-------- | :------------------------ |
-| Arena           | 4          | 4         | Sim-freeze FAIL           |
-| Dashboard       | 4          | 4         | aria-live gap             |
-| Activity        | 4          | 3.5       | aria-live gap             |
-| Memories        | 4          | 3.5       | Label FAIL x2             |
-| Tasks           | 4          | 4         | aria-live gap             |
-| Standards       | 3.5        | 3.5       | First-load 2.3s           |
-| Codebase        | 3          | 3         | **h1 FAIL** (empty state) |
-| Handoffs        | 4          | 4         | OK                        |
-| Queue           | **1**      | **1**     | **BROKEN** (stale bundle) |
-| Knowledge Graph | 4          | 4         | OK (source freeze)        |
-| Reference       | 3          | 3         | **h1 FAIL**               |
+| Arena | 4 | 4 | Sim-freeze FAIL |
+| Dashboard | 4 | 4 | aria-live gap |
+| Activity | 4 | 3.5 | aria-live gap |
+| Memories | 4 | 3.5 | Label FAIL x2 |
+| Tasks | 4 | 4 | aria-live gap |
+| Standards | 3.5 | 3.5 | First-load 2.3s |
+| Codebase | 3 | 3 | **h1 FAIL** (empty state) |
+| Handoffs | 4 | 4 | OK |
+| Queue | **1** | **1** | **BROKEN** (stale bundle) |
+| Knowledge Graph | 4 | 4 | OK (source freeze) |
+| Reference | 3 | 3 | **h1 FAIL** |
 
 ---
 
@@ -95,12 +95,12 @@ Dashboard **sehat secara teknis** — 0 error JS, 0 request 4xx/5xx di seluruh 1
 
 ## 3. Focus Trap (STD-002)
 
-| Drawer              | Focus-into | Tab-wrap            | Escape | Restore         |
+| Drawer | Focus-into | Tab-wrap | Escape | Restore |
 | :------------------ | :--------- | :------------------ | :----- | :-------------- |
-| KGModal             | ✅         | ✅                  | ✅     | ✅ (ke trigger) |
-| DetailDrawer (task) | ✅         | ✅ (4 Tab di dalam) | ✅     | ❌ → BODY       |
-| MemoryDrawer        | ✅         | —                   | ✅     | ❌ → BODY       |
-| ReferenceDrawer     | ✅         | —                   | ✅     | ❌ → BODY       |
+| KGModal | ✅ | ✅ | ✅ | ✅ (ke trigger) |
+| DetailDrawer (task) | ✅ | ✅ (4 Tab di dalam) | ✅ | ❌ → BODY |
+| MemoryDrawer | ✅ | — | ✅ | ❌ → BODY |
+| ReferenceDrawer | ✅ | — | ✅ | ❌ → BODY |
 
 - **Edge case P2:** setelah drawer ditutup via Escape (focus → BODY), navigasi Tab **macet pada satu tombol** sampai reload — dugaan: overlay selalu-mounted (FloatingChat?) menyimpan listener trap aktif di container tersembunyi.
 - Catatan: restore row `tabindex=-1` ada di source (TASK-278) tapi **tidak ada di bundle lama** — perlu verifikasi pasca-rebuild.
@@ -121,15 +121,15 @@ Dashboard **sehat secara teknis** — 0 error JS, 0 request 4xx/5xx di seluruh 1
 
 ## 5. Status STD-002 Per-Rule
 
-| #   | Rule                                            | Status                                                                                     |
+| # | Rule | Status |
 | :-- | :---------------------------------------------- | :----------------------------------------------------------------------------------------- |
-| 1   | Satu h1 per tab                                 | **FAIL** (codebase 0 / reference 0; 9 lain PASS)                                           |
-| 2   | aria-live scoped                                | **PARTIAL** (arena ✓; tidak ada live region lain)                                          |
-| 3   | Focus trap (into/wrap/Escape/restore)           | **PARTIAL** (into/wrap/Escape PASS; restore FAIL x3 drawer)                                |
-| 4   | WCAG AA contrast                                | **PASS** teks inti; P3 sidebar count 2.77:1                                                |
-| 5   | Sim freeze                                      | **FAIL/UNVERIFIED** (arena kontinu ~26fps; KG ada [source])                                |
-| 6   | Polling (skip-on-inflight/backoff/pause-hidden) | **[SOURCE] PASS** (createVisibilityPoller; TopBar backoff; arena single-flight; KG manual) |
-| 7   | Real labels (placeholder ≠ label)               | **FAIL** (placeholder-as-label + select unnamed)                                           |
+| 1 | Satu h1 per tab | **FAIL** (codebase 0 / reference 0; 9 lain PASS) |
+| 2 | aria-live scoped | **PARTIAL** (arena ✓; tidak ada live region lain) |
+| 3 | Focus trap (into/wrap/Escape/restore) | **PARTIAL** (into/wrap/Escape PASS; restore FAIL x3 drawer) |
+| 4 | WCAG AA contrast | **PASS** teks inti; P3 sidebar count 2.77:1 |
+| 5 | Sim freeze | **FAIL/UNVERIFIED** (arena kontinu ~26fps; KG ada [source]) |
+| 6 | Polling (skip-on-inflight/backoff/pause-hidden) | **[SOURCE] PASS** (createVisibilityPoller; TopBar backoff; arena single-flight; KG manual) |
+| 7 | Real labels (placeholder ≠ label) | **FAIL** (placeholder-as-label + select unnamed) |
 
 ---
 

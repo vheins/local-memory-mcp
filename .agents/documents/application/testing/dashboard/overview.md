@@ -17,22 +17,22 @@ Every change ships its test in the same commit (review-blocking per `development
 
 ## Risk Register
 
-| Risk                        | Likelihood | Impact   | Mitigation in tests                                |
+| Risk | Likelihood | Impact | Mitigation in tests |
 | :-------------------------- | :--------- | :------- | :------------------------------------------------- |
-| Repo-only leakage confusion | Medium     | High     | DSH-S-01, DSH-S-02: merged view vs MCP isolation   |
-| Stale cache after TTL       | Medium     | Medium   | DSH-S-03: fake timers past TTL → recompute         |
-| Build drift (stale bundle)  | Medium     | Medium   | DSH-S-16: deleted bundle → rebuild or throw        |
-| XSS in memory content       | Low        | High     | DSH-S-14: escaped render; same payload as MEM-S-13 |
-| Token leak in logs          | Low        | Critical | DSH-S-13: no token in `action_log` or stdout       |
+| Repo-only leakage confusion | Medium | High | DSH-S-01, DSH-S-02: merged view vs MCP isolation |
+| Stale cache after TTL | Medium | Medium | DSH-S-03: fake timers past TTL → recompute |
+| Build drift (stale bundle) | Medium | Medium | DSH-S-16: deleted bundle → rebuild or throw |
+| XSS in memory content | Low | High | DSH-S-14: escaped render; same payload as MEM-S-13 |
+| Token leak in logs | Low | Critical | DSH-S-13: no token in `action_log` or stdout |
 
 ## Pyramid
 
-| Layer         | Marker                             | Focus                                                                                                                 | Example                                                                                                            | Share |
+| Layer | Marker | Focus | Example | Share |
 | :------------ | :--------------------------------- | :-------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- | :---- |
-| Unit          | `*.test.ts`                        | Pure helpers, stats cache TTL math, arena transforms (`arenaTransformLayout.test.ts` under `node`), JSON limit helper | `src/dashboard/tests/helpers.test.ts`, `src/dashboard/ui/src/lib/arena/__tests__/arenaTransformLayout.test.ts`     | 50%   |
-| Integration   | `*.integration.test.ts`            | Express routes → services → store: `GET /api/memories?repo=X`, stats, code-graph, KG graph                            | `src/dashboard/tests/routes/*.integration.test.ts` (10 route groups), `controllers.integration.test.ts`            | 30%   |
-| UI            | `*.test.ts` under `__tests__/`     | Svelte components (jsdom): TopBar, ArenaLegend, focus trap, useKanban, KG renderers                                   | `src/dashboard/ui/src/components/__tests__/TopBar.test.ts`, `src/dashboard/ui/src/lib/__tests__/focusTrap.test.ts` | 12%   |
-| E2E plus Perf | `*.e2e.test.ts` / `*.perf.test.ts` | Bin launch: `ensureDashboardBuild()` plus port 3456 smoke; KG frame-constant reuse, `CODE_GRAPH_MAX_EDGES` cap        | `KGNeuralRenderer.perf.test.ts` (frame-constant) in `src/dashboard/ui/src/lib/kg/__tests__/`                       | 8%    |
+| Unit | `*.test.ts` | Pure helpers, stats cache TTL math, arena transforms (`arenaTransformLayout.test.ts` under `node`), JSON limit helper | `src/dashboard/tests/helpers.test.ts`, `src/dashboard/ui/src/lib/arena/__tests__/arenaTransformLayout.test.ts` | 50% |
+| Integration | `*.integration.test.ts` | Express routes → services → store: `GET /api/memories?repo=X`, stats, code-graph, KG graph | `src/dashboard/tests/routes/*.integration.test.ts` (10 route groups), `controllers.integration.test.ts` | 30% |
+| UI | `*.test.ts` under `__tests__/` | Svelte components (jsdom): TopBar, ArenaLegend, focus trap, useKanban, KG renderers | `src/dashboard/ui/src/components/__tests__/TopBar.test.ts`, `src/dashboard/ui/src/lib/__tests__/focusTrap.test.ts` | 12% |
+| E2E plus Perf | `*.e2e.test.ts` / `*.perf.test.ts` | Bin launch: `ensureDashboardBuild()` plus port 3456 smoke; KG frame-constant reuse, `CODE_GRAPH_MAX_EDGES` cap | `KGNeuralRenderer.perf.test.ts` (frame-constant) in `src/dashboard/ui/src/lib/kg/__tests__/` | 8% |
 
 UI composition: dashboard UI has 18 test files total (see [../../../testing.md](../../../testing.md) §6.1; `npx vitest run src/dashboard/ui` covers all). API integration lives in `src/dashboard/tests/` (centralized, not colocated) with 10 route groups plus services plus `lib/` helpers.
 

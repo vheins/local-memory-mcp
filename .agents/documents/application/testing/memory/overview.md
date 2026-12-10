@@ -16,24 +16,24 @@ Objectives: (1) Prove owner isolation holds under concurrent writes. (2) Prove F
 
 ## Pyramid
 
-| Layer       | Marker                  | Focus                                                                                                          | Example                              | Share |
+| Layer | Marker | Focus | Example | Share |
 | :---------- | :---------------------- | :------------------------------------------------------------------------------------------------------------- | :----------------------------------- | :---- |
-| Unit        | `*.test.ts`             | Pure logic: tokenization, query-tags (`src/mcp/utils/query-tags.ts`), vector scoring, backfill cap, pagination | `src/mcp/tests/memory.write.test.ts` | 70%   |
-| Integration | `*.integration.test.ts` | Tool route → SQLite + FTS5 + queue: `memory-write` → `memory-read` via `createTestStore()`                     | FTS search round-trip                | 20%   |
-| E2E         | `*.e2e.test.ts`         | Full agent flow: write → queue drain → hybrid search converges → acknowledge                                   | `src/mcp/tests/e2e.e2e.test.ts`      | 8%    |
-| Perf        | `*.perf.test.ts`        | Candidate cap 100, FTS prefix scan, KG caps (`KG_MAX_GRAPH_EDGES=4000`)                                        | Vector pool timing                   | 2%    |
+| Unit | `*.test.ts` | Pure logic: tokenization, query-tags (`src/mcp/utils/query-tags.ts`), vector scoring, backfill cap, pagination | `src/mcp/tests/memory.write.test.ts` | 70% |
+| Integration | `*.integration.test.ts` | Tool route → SQLite + FTS5 + queue: `memory-write` → `memory-read` via `createTestStore()` | FTS search round-trip | 20% |
+| E2E | `*.e2e.test.ts` | Full agent flow: write → queue drain → hybrid search converges → acknowledge | `src/mcp/tests/e2e.e2e.test.ts` | 8% |
+| Perf | `*.perf.test.ts` | Candidate cap 100, FTS prefix scan, KG caps (`KG_MAX_GRAPH_EDGES=4000`) | Vector pool timing | 2% |
 
 End-to-end tests set `vi.setConfig({ testTimeout: 90_000 })` for full-toolchain flows (see [../../../testing.md](../../../testing.md) §1.1). Perf asserts bounded timing or frame-constant reuse, not exact milliseconds. Ratio target emphasizes fast lexical unit coverage with a thin but mandatory convergence end-to-end layer — embeddings are offloaded and async, so at least one end-to-end test must poll until convergence before asserting semantic scores.
 
 ## Risk Register
 
-| Risk                         | Likelihood | Impact   | Mitigation in tests                                                      |
+| Risk | Likelihood | Impact | Mitigation in tests |
 | :--------------------------- | :--------- | :------- | :----------------------------------------------------------------------- |
-| Cross-owner leakage          | Medium     | Critical | Matrix MEM-S-05: concurrent cross-owner writes, scoped reads             |
-| FTS substring false positive | Medium     | Medium   | Prefix-only assertions (MEM-S-02), no mid-word guarantee                 |
-| Embedding queue deadlock     | Low        | High     | Chaos MEM-S-15/16/17: concurrent writes, minimal profile, restart cap    |
-| Migration data loss          | Low        | Critical | Store created via `createTestStore()` runs migrations; verify row counts |
-| Unbounded candidate pool     | Low        | Medium   | Perf: assert `VECTOR_CANDIDATE_CAP=100` truncation                       |
+| Cross-owner leakage | Medium | Critical | Matrix MEM-S-05: concurrent cross-owner writes, scoped reads |
+| FTS substring false positive | Medium | Medium | Prefix-only assertions (MEM-S-02), no mid-word guarantee |
+| Embedding queue deadlock | Low | High | Chaos MEM-S-15/16/17: concurrent writes, minimal profile, restart cap |
+| Migration data loss | Low | Critical | Store created via `createTestStore()` runs migrations; verify row counts |
+| Unbounded candidate pool | Low | Medium | Perf: assert `VECTOR_CANDIDATE_CAP=100` truncation |
 
 ## Fixtures
 

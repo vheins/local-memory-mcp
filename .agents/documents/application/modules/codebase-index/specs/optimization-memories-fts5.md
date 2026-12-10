@@ -9,10 +9,10 @@
 
 Memory search currently performs `LIKE '%q%'` full scans on `content`/`title`/`tags` in two hot paths:
 
-| Path                       | Location                                          | Issue                                                                                                           |
+| Path | Location | Issue |
 | -------------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `searchByRepo`             | `src/mcp/entities/memory/entity.ts:173-191`       | `(content LIKE ? OR title LIKE ? OR tags LIKE ?)` — full table scan per call (used by `agent-context.ts:53-69`) |
-| `listMemoriesForDashboard` | `entity.ts:404-496` (search at :480, tag at :464) | `(title LIKE ? OR content LIKE ?)` + `tags LIKE ?` — full scan per dashboard/resource request                   |
+| `searchByRepo` | `src/mcp/entities/memory/entity.ts:173-191` | `(content LIKE ? OR title LIKE ? OR tags LIKE ?)` — full table scan per call (used by `agent-context.ts:53-69`) |
+| `listMemoriesForDashboard` | `entity.ts:404-496` (search at :480, tag at :464) | `(title LIKE ? OR content LIKE ?)` + `tags LIKE ?` — full scan per dashboard/resource request |
 
 The codebase already has the established FTS5 pattern to follow: `codebase_symbols_fts` (external-content table + triggers, `migrations.ts:330-350`) and `coding_standards_fts` (full pattern incl. backfill, `migrations.ts:672-706`). A `memories_fts` table **existed and was dropped** in migration v1 (`dropObsoleteMemoriesFts`, `migrations.ts:760-776`) — so the FTS5 extension is confirmed compiled into the bundled SQLite (better-sqlite3), and the legacy table/trigger names are free for reuse on both fresh and upgraded databases.
 
@@ -32,12 +32,12 @@ CREATE VIRTUAL TABLE memories_fts USING fts5(
 
 ### Column mapping decisions
 
-| FTS column | Source (`memories`)                       | Type               | Notes                                                                                                                                       |
+| FTS column | Source (`memories`) | Type | Notes |
 | ---------- | ----------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`    | `title TEXT` (nullable)                   | tokenized, indexed | NULL → no tokens (fine)                                                                                                                     |
-| `content`  | `content TEXT NOT NULL`                   | tokenized, indexed | Primary search surface                                                                                                                      |
-| `tags`     | `tags TEXT` (JSON array string, nullable) | tokenized, indexed | `unicode61` treats `[`, `]`, `"`, `,` as separators → each tag becomes an indexable token (e.g. `["data","pipeline"]` → `data`, `pipeline`) |
-| _(rowid)_  | `memories.rowid`                          | join key           | `content_rowid='rowid'`; `memories` has a TEXT PK so the hidden `rowid` is available — same as `codebase_symbols` (`migrations.ts:331`)     |
+| `title` | `title TEXT` (nullable) | tokenized, indexed | NULL → no tokens (fine) |
+| `content` | `content TEXT NOT NULL` | tokenized, indexed | Primary search surface |
+| `tags` | `tags TEXT` (JSON array string, nullable) | tokenized, indexed | `unicode61` treats `[`, `]`, `"`, `,` as separators → each tag becomes an indexable token (e.g. `["data","pipeline"]` → `data`, `pipeline`) |
+| _(rowid)_ | `memories.rowid` | join key | `content_rowid='rowid'`; `memories` has a TEXT PK so the hidden `rowid` is available — same as `codebase_symbols` (`migrations.ts:331`) |
 
 ### Rejected options (with rationale)
 
@@ -193,16 +193,16 @@ LIMIT ? OFFSET ?;
 
 ### 5.4 MATCH query shapes (reference)
 
-| Intent                      | User input          | `MATCH` expression         |
+| Intent | User input | `MATCH` expression |
 | --------------------------- | ------------------- | -------------------------- |
-| Single keyword              | `fts5`              | `fts5*`                    |
-| Multi-keyword AND (default) | `data pipeline`     | `data* AND pipeline*`      |
-| Explicit AND                | `data AND pipeline` | `data* AND pipeline*`      |
-| OR                          | `data or pipeline`  | `data* OR pipeline*`       |
-| Phrase                      | `"data pipeline"`   | `"data pipeline"`          |
-| Prefix (partial word)       | `opti`              | `opti*`                    |
-| Tags only (if ever needed)  | —                   | `tags:data*`               |
-| Tags compose with text      | —                   | `data* AND tags:pipeline*` |
+| Single keyword | `fts5` | `fts5*` |
+| Multi-keyword AND (default) | `data pipeline` | `data* AND pipeline*` |
+| Explicit AND | `data AND pipeline` | `data* AND pipeline*` |
+| OR | `data or pipeline` | `data* OR pipeline*` |
+| Phrase | `"data pipeline"` | `"data pipeline"` |
+| Prefix (partial word) | `opti` | `opti*` |
+| Tags only (if ever needed) | — | `tags:data*` |
+| Tags compose with text | — | `data* AND tags:pipeline*` |
 
 ### 5.5 Out of scope (verified — **do not** rewire)
 
@@ -253,16 +253,16 @@ Net effect: the `0.30` keyword weight becomes an actual **lexical** signal (bm25
 
 ## 7. Edge Cases
 
-| Case                                                                           | Behavior                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Case | Behavior |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Empty query**                                                                | `searchByRepo("")` → skips FTS entirely; plain indexed query ordered by importance (current behavior for `LIKE '%%'` preserved). Dashboard: `search` absent → no FTS branch.                                                                                                                                                                                                                                                                      |
-| **All-stopwords / fully-sanitized query** (e.g. `"the ?!?"`, pure punctuation) | `buildFtsMatchQuery` → `""` → LIKE fallback (which returns everything matching `%%`, i.e. current semantics). FTS5 default has **no stopword list** (unlike FTS4), so stopword behavior is only what the sanitizer strips. If a stopword list is ever added, an all-stopword query naturally returns 0 rows → fallback triggers.                                                                                                                  |
-| **Special chars: `"` `*` `-` `(` `)` `~` `:` `'`**                             | Stripped per-term by the sanitizer before `*` is appended. `data-pipeline` → `data* AND pipeline*` (hyphen is a `unicode61` separator — same as today's LIKE, which would not match a literal hyphen anyway unless present). Quotes are only honored as explicit balanced phrase groups; unbalanced `"` is stripped and the tokens AND-ed. User-supplied `*` is removed (the `*` is always ours — prevents injection of arbitrary FTS operators). |
-| **CJK / latin-mixed content**                                                  | `unicode61`: a CJK run is one token; per-term prefix `数*` still matches. No CJK segmentation (unlike trigram). Acceptable v1; documented escalation: evaluate `trigram` if CJK recall is measured insufficient (index grows ~2×).                                                                                                                                                                                                                |
-| **NULL `title` / `tags`**                                                      | Allowed — no tokens produced, rowid entry still present (INSERT trigger passes NULLs through; `content` is NOT NULL).                                                                                                                                                                                                                                                                                                                             |
-| **`tags` JSON array**                                                          | Tokenized into individual tag tokens (`unicode61` treats `[",:]` as separators). Used for free-text match; dashboard tag filter intentionally stays on `m.tags LIKE` (§5.3).                                                                                                                                                                                                                                                                      |
-| **Archived / expired rows**                                                    | Stay indexed (UPDATE trigger reindexes), excluded by join predicates — no FTS-side filtering, so reactivation requires no reindex.                                                                                                                                                                                                                                                                                                                |
-| **FTS error at runtime** (malformed MATCH, table missing)                      | `tryFtsSearch`-style catch → LIKE fallback (`codebase-symbol.ts:155-215` proves this pattern). No hard failure of the tool.                                                                                                                                                                                                                                                                                                                       |
+| **Empty query** | `searchByRepo("")` → skips FTS entirely; plain indexed query ordered by importance (current behavior for `LIKE '%%'` preserved). Dashboard: `search` absent → no FTS branch. |
+| **All-stopwords / fully-sanitized query** (e.g. `"the ?!?"`, pure punctuation) | `buildFtsMatchQuery` → `""` → LIKE fallback (which returns everything matching `%%`, i.e. current semantics). FTS5 default has **no stopword list** (unlike FTS4), so stopword behavior is only what the sanitizer strips. If a stopword list is ever added, an all-stopword query naturally returns 0 rows → fallback triggers. |
+| **Special chars: `"` `*` `-` `(` `)` `~` `:` `'`** | Stripped per-term by the sanitizer before `*` is appended. `data-pipeline` → `data* AND pipeline*` (hyphen is a `unicode61` separator — same as today's LIKE, which would not match a literal hyphen anyway unless present). Quotes are only honored as explicit balanced phrase groups; unbalanced `"` is stripped and the tokens AND-ed. User-supplied `*` is removed (the `*` is always ours — prevents injection of arbitrary FTS operators). |
+| **CJK / latin-mixed content** | `unicode61`: a CJK run is one token; per-term prefix `数*` still matches. No CJK segmentation (unlike trigram). Acceptable v1; documented escalation: evaluate `trigram` if CJK recall is measured insufficient (index grows ~2×). |
+| **NULL `title` / `tags`** | Allowed — no tokens produced, rowid entry still present (INSERT trigger passes NULLs through; `content` is NOT NULL). |
+| **`tags` JSON array** | Tokenized into individual tag tokens (`unicode61` treats `[",:]` as separators). Used for free-text match; dashboard tag filter intentionally stays on `m.tags LIKE` (§5.3). |
+| **Archived / expired rows** | Stay indexed (UPDATE trigger reindexes), excluded by join predicates — no FTS-side filtering, so reactivation requires no reindex. |
+| **FTS error at runtime** (malformed MATCH, table missing) | `tryFtsSearch`-style catch → LIKE fallback (`codebase-symbol.ts:155-215` proves this pattern). No hard failure of the tool. |
 
 ## 8. Rollback Plan
 
@@ -283,13 +283,13 @@ DROP TABLE IF EXISTS memories_fts;
 
 ## 9. Phased Plan
 
-| Phase                                            | Work                                                                                                                                     | Acceptance criteria                                                                                                                                                                                                                                                                                                          |
+| Phase | Work | Acceptance criteria |
 | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **P1 — Migration** ✅ shipped (v10)              | Append v10 entry (proposed as v8): create `memories_fts` + 3 triggers + backfill (`SELECT COUNT` guard/log).                             | (a) Fresh DB: migrate to v10 cleanly; `memories_fts` count == `memories` count. (b) Existing v7 DB upgraded in place; migration skipped on second run (idempotent). (c) Round-trip: insert → row in FTS; update title → old tokens gone, new present; delete → row removed. (d) No LIKE rewiring yet — zero behavior change. |
-| **P2 — Backfill integrity & rebuild utility** ✅ | Verify parity: for sample queries, FTS candidate sets ⊇ LIKE results on token-initial matches; document `'rebuild'` usage.               | `SELECT COUNT(*)` parity; spot-check token-initial recall vs LIKE; rebuild reproduces identical index (hash of rowid sets).                                                                                                                                                                                                  |
-| **P3 — Query rewiring** ✅                       | Add `buildFtsMatchQuery`; rewire `searchByRepo` + `listMemoriesForDashboard` with LIKE fallback.                                         | Existing tests pass: `sqlite.test.ts:225-241` (expired excluded), `agent-context.test.ts:123`, `tasks.bulk.test.ts:488`; dashboard list preserves filters + allowlisted sort; empty-query path untouched; special-char queries fall back gracefully.                                                                         |
-| **P4 — Hybrid integration** ✅                   | FTS keyword score (bm25 min-max) replaces the vector score in the 0.30 keyword weight; FTS-only hits merged as extra candidates.         | `memory.read.ts` search returns results with keyword component ≠ 0 for lexical hits; FTS failure → existing error fallback; SPEC-001 weights unchanged; `memory.search.test.ts` / `e2e.e2e.test.ts:35` parity.                                                                                                               |
-| **P5 — Hardening & rollback doc** 🔜 NEXT PHASE  | Optionally evaluate `trigram` (measure recall/`EXPLAIN QUERY PLAN` on slow queries), document rollback SQL in the migration file header. | Rollback script verified against a snapshot DB; perf comparison (LIKE vs FTS) recorded in task comment. — **not implemented, deferred**.                                                                                                                                                                                     |
+| **P1 — Migration** ✅ shipped (v10) | Append v10 entry (proposed as v8): create `memories_fts` + 3 triggers + backfill (`SELECT COUNT` guard/log). | (a) Fresh DB: migrate to v10 cleanly; `memories_fts` count == `memories` count. (b) Existing v7 DB upgraded in place; migration skipped on second run (idempotent). (c) Round-trip: insert → row in FTS; update title → old tokens gone, new present; delete → row removed. (d) No LIKE rewiring yet — zero behavior change. |
+| **P2 — Backfill integrity & rebuild utility** ✅ | Verify parity: for sample queries, FTS candidate sets ⊇ LIKE results on token-initial matches; document `'rebuild'` usage. | `SELECT COUNT(*)` parity; spot-check token-initial recall vs LIKE; rebuild reproduces identical index (hash of rowid sets). |
+| **P3 — Query rewiring** ✅ | Add `buildFtsMatchQuery`; rewire `searchByRepo` + `listMemoriesForDashboard` with LIKE fallback. | Existing tests pass: `sqlite.test.ts:225-241` (expired excluded), `agent-context.test.ts:123`, `tasks.bulk.test.ts:488`; dashboard list preserves filters + allowlisted sort; empty-query path untouched; special-char queries fall back gracefully. |
+| **P4 — Hybrid integration** ✅ | FTS keyword score (bm25 min-max) replaces the vector score in the 0.30 keyword weight; FTS-only hits merged as extra candidates. | `memory.read.ts` search returns results with keyword component ≠ 0 for lexical hits; FTS failure → existing error fallback; SPEC-001 weights unchanged; `memory.search.test.ts` / `e2e.e2e.test.ts:35` parity. |
+| **P5 — Hardening & rollback doc** 🔜 NEXT PHASE | Optionally evaluate `trigram` (measure recall/`EXPLAIN QUERY PLAN` on slow queries), document rollback SQL in the migration file header. | Rollback script verified against a snapshot DB; perf comparison (LIKE vs FTS) recorded in task comment. — **not implemented, deferred**. |
 
 > **Phased status:** P1–P4 shipped and verified in `src/` (migration v10, `utils/fts.ts`, `entities/memory/search.ts`, `tools/memory.read.ts`). P5 (trigram tokenizer evaluation + rollback documentation) is **NEXT PHASE** — not implemented.
 

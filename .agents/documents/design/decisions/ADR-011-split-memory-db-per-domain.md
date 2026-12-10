@@ -30,37 +30,37 @@ The question is timely because the one-daemon HTTP transport (ADR-010) concentra
 
 Every table in the schema, mapped to its logical domain and current physical file. Source: `src/mcp/storage/migrations/` (v01–v38, `SCHEMA_VERSION = 38` at `src/mcp/storage/migrations/index.ts:43`) and `src/mcp/storage/derived-db.ts`.
 
-| Domain             | Table                                                            | Definition (file:line)                                                                             | Physical file today                         |
+| Domain | Table | Definition (file:line) | Physical file today |
 | :----------------- | :--------------------------------------------------------------- | :------------------------------------------------------------------------------------------------- | :------------------------------------------ |
-| Memories           | `memories`                                                       | `migrations/v01-initial-schema.ts:26`                                                              | `memory.db`                                 |
-| Memories           | `memories_fts` (FTS5, external-content)                          | `migrations/v10-memories-fts.ts:25`                                                                | `memory.db`                                 |
-| Memories           | `memory_summary`                                                 | `migrations/v01-initial-schema.ts:57` (PK rebuilt `v03-fix-memory-summary-pk.ts:20-39`)            | `memory.db`                                 |
-| Memories           | `memory_tags` (normalized, FK CASCADE)                           | `migrations/v14-normalized-tag-indexes.ts:46-68`                                                   | `memory.db`                                 |
-| Memories           | `memories_archive`                                               | `migrations/v01-initial-schema.ts:161`                                                             | `memory.db`                                 |
-| Memories (vector)  | `memory_vectors`                                                 | `migrations/v01-initial-schema.ts:65`                                                              | **`codebase.db` (`derived`)**               |
-| Tasks              | `tasks`                                                          | `migrations/v01-initial-schema.ts:72`                                                              | `memory.db`                                 |
-| Tasks              | `task_comments` (FK→tasks CASCADE)                               | `migrations/v01-initial-schema.ts:107`                                                             | `memory.db`                                 |
-| Tasks              | `claims` (FK→tasks CASCADE)                                      | `migrations/v01-initial-schema.ts:222`                                                             | `memory.db`                                 |
-| Tasks (vector)     | `task_vectors`                                                   | `migrations/v07-task-vectors.ts:1`                                                                 | **`codebase.db` (`derived`)**               |
-| Standards          | `coding_standards`                                               | `migrations/v01-initial-schema.ts:126`                                                             | `memory.db`                                 |
-| Standards          | `coding_standards_fts` (FTS5)                                    | `migrations/v04-coding-standards-fts.ts:17`                                                        | `memory.db`                                 |
-| Standards          | `standard_tags` / `standard_stack` (FK CASCADE)                  | `migrations/v14-normalized-tag-indexes.ts:46-68`                                                   | `memory.db`                                 |
-| Standards (vector) | `standard_vectors`                                               | `migrations/v01-initial-schema.ts:153`                                                             | **`codebase.db` (`derived`)**               |
-| Handoffs           | `handoffs` (FK→tasks SET NULL)                                   | `migrations/v01-initial-schema.ts:199`                                                             | `memory.db`                                 |
-| Knowledge graph    | `entities` / `relations` / `observations`                        | `migrations/v01-initial-schema.ts:240`, `:253`, `:270` (rebuilt `v33-kg-repo-identity.ts`)         | `memory.db`                                 |
-| Knowledge graph    | `kg_degrees` (WITHOUT ROWID) + triggers                          | `migrations/v22-kg-degree-cache.ts:30`, `:41-56`                                                   | `memory.db`                                 |
-| Knowledge graph    | `entity_names_fts` (FTS5)                                        | `migrations/v15-entity-names-fts.ts:60` (rebuilt `v33-kg-repo-identity.ts:113`)                    | `memory.db`                                 |
-| Observations       | `exploration_observations` / `exploration_evidence` (FK CASCADE) | `migrations/v30-exploration-observations.ts:9`, `:24` (+ `v31-observation-freshness.ts`)           | `memory.db`                                 |
-| Telemetry          | `reuse_telemetry_hourly`                                         | `migrations/v32-reuse-telemetry.ts:9`                                                              | `memory.db`                                 |
-| Audit              | `action_log`                                                     | `migrations/v01-initial-schema.ts:183`                                                             | `memory.db`                                 |
-| Queue              | `queue_jobs`                                                     | `migrations/v09-embedding-queue-jobs.ts:15` (+ `content_hash` `v16-queue-jobs-content-hash.ts:26`) | `memory.db`                                 |
-| Bug reports        | `bug_reports`                                                    | `migrations/v38-bug-reports.ts:9`                                                                  | `memory.db`                                 |
-| Codebase (derived) | `codebase_files`                                                 | `migrations/v01-initial-schema.ts:284`                                                             | **`codebase.db` (`derived`)**               |
-| Codebase (derived) | `codebase_symbols`                                               | `migrations/v01-initial-schema.ts:300`                                                             | **`codebase.db` (`derived`)**               |
-| Codebase (derived) | `codebase_symbols_fts` (FTS5, external-content)                  | `migrations/v01-initial-schema.ts:335` (rebuilt `v18-symbols-fts-signature.ts`)                    | **`codebase.db` (`derived`)**               |
-| Codebase (derived) | `codebase_references`                                            | `migrations/v21-codebase-references.ts:36` (+ `v23`, `v26`)                                        | **`codebase.db` (`derived`)**               |
-| Codebase (dead)    | `codebase_symbol_vectors`                                        | `migrations/v06-codebase-symbol-vectors.ts:9`, **dropped** `v35-drop-codebase-symbol-vectors.ts`   | removed                                     |
-| Cold archive       | `cold_memories`                                                  | `src/mcp/storage/cold-archive.ts:133`                                                              | **`cold-archive.db` (separate connection)** |
+| Memories | `memories` | `migrations/v01-initial-schema.ts:26` | `memory.db` |
+| Memories | `memories_fts` (FTS5, external-content) | `migrations/v10-memories-fts.ts:25` | `memory.db` |
+| Memories | `memory_summary` | `migrations/v01-initial-schema.ts:57` (PK rebuilt `v03-fix-memory-summary-pk.ts:20-39`) | `memory.db` |
+| Memories | `memory_tags` (normalized, FK CASCADE) | `migrations/v14-normalized-tag-indexes.ts:46-68` | `memory.db` |
+| Memories | `memories_archive` | `migrations/v01-initial-schema.ts:161` | `memory.db` |
+| Memories (vector) | `memory_vectors` | `migrations/v01-initial-schema.ts:65` | **`codebase.db` (`derived`)** |
+| Tasks | `tasks` | `migrations/v01-initial-schema.ts:72` | `memory.db` |
+| Tasks | `task_comments` (FK→tasks CASCADE) | `migrations/v01-initial-schema.ts:107` | `memory.db` |
+| Tasks | `claims` (FK→tasks CASCADE) | `migrations/v01-initial-schema.ts:222` | `memory.db` |
+| Tasks (vector) | `task_vectors` | `migrations/v07-task-vectors.ts:1` | **`codebase.db` (`derived`)** |
+| Standards | `coding_standards` | `migrations/v01-initial-schema.ts:126` | `memory.db` |
+| Standards | `coding_standards_fts` (FTS5) | `migrations/v04-coding-standards-fts.ts:17` | `memory.db` |
+| Standards | `standard_tags` / `standard_stack` (FK CASCADE) | `migrations/v14-normalized-tag-indexes.ts:46-68` | `memory.db` |
+| Standards (vector) | `standard_vectors` | `migrations/v01-initial-schema.ts:153` | **`codebase.db` (`derived`)** |
+| Handoffs | `handoffs` (FK→tasks SET NULL) | `migrations/v01-initial-schema.ts:199` | `memory.db` |
+| Knowledge graph | `entities` / `relations` / `observations` | `migrations/v01-initial-schema.ts:240`, `:253`, `:270` (rebuilt `v33-kg-repo-identity.ts`) | `memory.db` |
+| Knowledge graph | `kg_degrees` (WITHOUT ROWID) + triggers | `migrations/v22-kg-degree-cache.ts:30`, `:41-56` | `memory.db` |
+| Knowledge graph | `entity_names_fts` (FTS5) | `migrations/v15-entity-names-fts.ts:60` (rebuilt `v33-kg-repo-identity.ts:113`) | `memory.db` |
+| Observations | `exploration_observations` / `exploration_evidence` (FK CASCADE) | `migrations/v30-exploration-observations.ts:9`, `:24` (+ `v31-observation-freshness.ts`) | `memory.db` |
+| Telemetry | `reuse_telemetry_hourly` | `migrations/v32-reuse-telemetry.ts:9` | `memory.db` |
+| Audit | `action_log` | `migrations/v01-initial-schema.ts:183` | `memory.db` |
+| Queue | `queue_jobs` | `migrations/v09-embedding-queue-jobs.ts:15` (+ `content_hash` `v16-queue-jobs-content-hash.ts:26`) | `memory.db` |
+| Bug reports | `bug_reports` | `migrations/v38-bug-reports.ts:9` | `memory.db` |
+| Codebase (derived) | `codebase_files` | `migrations/v01-initial-schema.ts:284` | **`codebase.db` (`derived`)** |
+| Codebase (derived) | `codebase_symbols` | `migrations/v01-initial-schema.ts:300` | **`codebase.db` (`derived`)** |
+| Codebase (derived) | `codebase_symbols_fts` (FTS5, external-content) | `migrations/v01-initial-schema.ts:335` (rebuilt `v18-symbols-fts-signature.ts`) | **`codebase.db` (`derived`)** |
+| Codebase (derived) | `codebase_references` | `migrations/v21-codebase-references.ts:36` (+ `v23`, `v26`) | **`codebase.db` (`derived`)** |
+| Codebase (dead) | `codebase_symbol_vectors` | `migrations/v06-codebase-symbol-vectors.ts:9`, **dropped** `v35-drop-codebase-symbol-vectors.ts` | removed |
+| Cold archive | `cold_memories` | `src/mcp/storage/cold-archive.ts:133` | **`cold-archive.db` (separate connection)** |
 
 **FTS5 count:** 4 virtual tables total — `memories_fts`, `coding_standards_fts`, `entity_names_fts` in `memory.db`; `codebase_symbols_fts` in `codebase.db`.
 

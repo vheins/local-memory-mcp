@@ -7,12 +7,12 @@
 
 ## Persona Reference
 
-| Persona                | Description                                                               |
+| Persona | Description |
 | :--------------------- | :------------------------------------------------------------------------ |
 | **Agent (autonomous)** | AI coding agent running a task that requires code structure understanding |
-| **Agent (sub-agent)**  | Delegated agent operating on an unfamiliar module                         |
-| **Developer**          | Human engineer relying on AI agents for code understanding                |
-| **Agent (reviewer)**   | Code review agent assessing cross-file change impact                      |
+| **Agent (sub-agent)** | Delegated agent operating on an unfamiliar module |
+| **Developer** | Human engineer relying on AI agents for code understanding |
+| **Agent (reviewer)** | Code review agent assessing cross-file change impact |
 
 ---
 
@@ -146,15 +146,15 @@ flowchart LR
 
 | User Story | Feature (from mvp-scope) | Acceptance Criteria |
 | :--------- | :----------------------- | :------------------ |
-| US-01      | M1, M2, M3               | AC-01, AC-02, AC-10 |
-| US-02      | M1                       | AC-01, AC-11, AC-12 |
-| US-03      | M4                       | AC-03, AC-04, AC-07 |
-| US-04      | M5                       | AC-03               |
-| US-05      | M2                       | AC-02, AC-05        |
-| US-06      | M2                       | AC-02, AC-06        |
-| US-07      | S1, S2                   | AC-09               |
-| US-08      | S4                       | AC-08, AC-13        |
-| US-09      | S3                       | AC-14               |
-| US-10      | S5                       | AC-15               |
-| US-11      | C3                       | —                   |
-| US-12      | C1                       | —                   |
+| US-01 | M1, M2, M3 | AC-01, AC-02, AC-10 |
+| US-02 | M1 | AC-01, AC-11, AC-12 |
+| US-03 | M4 | AC-03, AC-04, AC-07 |
+| US-04 | M5 | AC-03 |
+| US-05 | M2 | AC-02, AC-05 |
+| US-06 | M2 | AC-02, AC-06 |
+| US-07 | S1, S2 | AC-09 |
+| US-08 | S4 | AC-08, AC-13 |
+| US-09 | S3 | AC-14 |
+| US-10 | S5 | AC-15 |
+| US-11 | C3 | — |
+| US-12 | C1 | — |

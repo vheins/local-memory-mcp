@@ -12,24 +12,24 @@
 
 ## Matrix
 
-| ID       | Scenario                                 | Input                                                                                                   | Expected                                                                                                                            | Type     |
+| ID | Scenario | Input | Expected | Type |
 | :------- | :--------------------------------------- | :------------------------------------------------------------------------------------------------------ | :---------------------------------------------------------------------------------------------------------------------------------- | :------- |
-| CBS-S-01 | Index repo then search symbols           | `codebase-index{repoPath:"/tmp/repo-a",repo:"repo-a"}` then `codebase-read{query:"auth",repo:"repo-a"}` | Scan returns `{files, symbols}` counts; search returns symbols with `filePath`, `kind`, `language`, `exportedOnly` honored          | positive |
-| CBS-S-02 | Trace symbol definition plus references  | `codebase-read{name:"authenticate",repo:"repo-a"}`                                                      | Returns definition (file plus line and column) plus cross-file references; `includeReferences:true` default                         | positive |
-| CBS-S-03 | File symbols mode lists symbols in file  | `codebase-read{filePath:"src/auth.ts",repo:"repo-a"}`                                                   | Returns all symbols in that file (exported plus internal) with `kind` and `language`                                                | positive |
-| CBS-S-04 | Content grep via indexed file cache      | `codebase-read{content:"MARKER_AUTH",repo:"repo-a"}`                                                    | Returns files with matching content lines; respects `CODE_SEARCH_MAX_REGEX_LENGTH=200`; `regex` flag honored                        | positive |
-| CBS-S-05 | Inline `key:value` tags auto-extracted   | `codebase-read{query:"language:php kind:function auth"}`                                                | `language:php` plus `kind:function` extracted to filters; residual `"auth"` searched; FTS does not tokenize tags                    | positive |
-| CBS-S-06 | Architecture mode returns tree           | `codebase-read{repo:"repo-a",depth:2}` (no `query` or `name` or `filePath` or `content`)                | Returns architecture tree up to `depth:2`; `includeSymbolCounts:true` includes counts                                               | positive |
-| CBS-S-07 | Index status when fresh                  | `codebase-index{repo:"repo-a"}` (status mode, no `repoPath`) within `INDEX_STALENESS_TTL_MS=30000`      | Returns `{freshness, count, stale:false}`                                                                                           | positive |
-| CBS-S-08 | Pagination on search results             | `codebase-read{query:"test",repo:"repo-a",limit:5,offset:0}` then `offset:5`                            | Exactly 5 results per page; offset 5 returns next page; stable ordering                                                             | positive |
-| CBS-S-09 | Search before index returns staleness    | `codebase-read{query:"auth",repo:"unindexed-repo"}` without prior `codebase-index`                      | `CAPABILITY_UNAVAILABLE` or empty with `stale:true` per contract; no crash; no `SQLITE_ERROR`                                       | negative |
-| CBS-S-10 | Invalid `depth` rejected                 | `codebase-read{repo:"repo-a",depth:99}` (max 5 per schema)                                              | `VALIDATION_ERROR`; `details` cites `depth` bounds 1–5; `depth` ignored outside architecture mode                                   | negative |
-| CBS-S-11 | Regex too long rejected                  | `codebase-read{content:"a".repeat(201),repo:"repo-a"}` (more than 200)                                  | `VALIDATION_ERROR`; `details` cites `CODE_SEARCH_MAX_REGEX_LENGTH=200`                                                              | negative |
-| CBS-S-12 | Non-existent file path returns not found | `codebase-read{filePath:"src/does-not-exist.ts",repo:"repo-a"}`                                         | `NOT_FOUND` or empty with no throw; no file system traversal outside `repoPath`                                                     | negative |
-| CBS-S-13 | Path traversal blocked                   | `codebase-read{filePath:"../../etc/passwd",repo:"repo-a"}`                                              | Rejected or normalized within `repoPath`; no file outside the indexed repo read                                                     | security |
-| CBS-S-14 | ReDoS regex rejected or timeout-guarded  | `codebase-read{content:"(a+)+$",repo:"repo-a"}` with catastrophic backtracking input                    | Rejected, timed out, or bounded; no event-loop hang; `CODEBASE_INDEX_PARSE_TIMEOUT_MS=10000` pattern applies                        | security |
-| CBS-S-15 | Chaos: concurrent scans for same repo    | 5 parallel `codebase-index{repoPath:"/tmp/repo-a",repo:"repo-a"}`                                       | One wins, others serialized or idempotent; no `SQLITE_BUSY`; final symbol count consistent                                          | chaos    |
-| CBS-S-16 | Chaos: file mutated during scan          | Modify (append 10k lines) a file mid-`codebase-index` run                                               | Scan completes without crash; staleness eventually `true` (`FILE_WATCH_TTL_MS=300000` debounce); next scan converges on new content | chaos    |
+| CBS-S-01 | Index repo then search symbols | `codebase-index{repoPath:"/tmp/repo-a",repo:"repo-a"}` then `codebase-read{query:"auth",repo:"repo-a"}` | Scan returns `{files, symbols}` counts; search returns symbols with `filePath`, `kind`, `language`, `exportedOnly` honored | positive |
+| CBS-S-02 | Trace symbol definition plus references | `codebase-read{name:"authenticate",repo:"repo-a"}` | Returns definition (file plus line and column) plus cross-file references; `includeReferences:true` default | positive |
+| CBS-S-03 | File symbols mode lists symbols in file | `codebase-read{filePath:"src/auth.ts",repo:"repo-a"}` | Returns all symbols in that file (exported plus internal) with `kind` and `language` | positive |
+| CBS-S-04 | Content grep via indexed file cache | `codebase-read{content:"MARKER_AUTH",repo:"repo-a"}` | Returns files with matching content lines; respects `CODE_SEARCH_MAX_REGEX_LENGTH=200`; `regex` flag honored | positive |
+| CBS-S-05 | Inline `key:value` tags auto-extracted | `codebase-read{query:"language:php kind:function auth"}` | `language:php` plus `kind:function` extracted to filters; residual `"auth"` searched; FTS does not tokenize tags | positive |
+| CBS-S-06 | Architecture mode returns tree | `codebase-read{repo:"repo-a",depth:2}` (no `query` or `name` or `filePath` or `content`) | Returns architecture tree up to `depth:2`; `includeSymbolCounts:true` includes counts | positive |
+| CBS-S-07 | Index status when fresh | `codebase-index{repo:"repo-a"}` (status mode, no `repoPath`) within `INDEX_STALENESS_TTL_MS=30000` | Returns `{freshness, count, stale:false}` | positive |
+| CBS-S-08 | Pagination on search results | `codebase-read{query:"test",repo:"repo-a",limit:5,offset:0}` then `offset:5` | Exactly 5 results per page; offset 5 returns next page; stable ordering | positive |
+| CBS-S-09 | Search before index returns staleness | `codebase-read{query:"auth",repo:"unindexed-repo"}` without prior `codebase-index` | `CAPABILITY_UNAVAILABLE` or empty with `stale:true` per contract; no crash; no `SQLITE_ERROR` | negative |
+| CBS-S-10 | Invalid `depth` rejected | `codebase-read{repo:"repo-a",depth:99}` (max 5 per schema) | `VALIDATION_ERROR`; `details` cites `depth` bounds 1–5; `depth` ignored outside architecture mode | negative |
+| CBS-S-11 | Regex too long rejected | `codebase-read{content:"a".repeat(201),repo:"repo-a"}` (more than 200) | `VALIDATION_ERROR`; `details` cites `CODE_SEARCH_MAX_REGEX_LENGTH=200` | negative |
+| CBS-S-12 | Non-existent file path returns not found | `codebase-read{filePath:"src/does-not-exist.ts",repo:"repo-a"}` | `NOT_FOUND` or empty with no throw; no file system traversal outside `repoPath` | negative |
+| CBS-S-13 | Path traversal blocked | `codebase-read{filePath:"../../etc/passwd",repo:"repo-a"}` | Rejected or normalized within `repoPath`; no file outside the indexed repo read | security |
+| CBS-S-14 | ReDoS regex rejected or timeout-guarded | `codebase-read{content:"(a+)+$",repo:"repo-a"}` with catastrophic backtracking input | Rejected, timed out, or bounded; no event-loop hang; `CODEBASE_INDEX_PARSE_TIMEOUT_MS=10000` pattern applies | security |
+| CBS-S-15 | Chaos: concurrent scans for same repo | 5 parallel `codebase-index{repoPath:"/tmp/repo-a",repo:"repo-a"}` | One wins, others serialized or idempotent; no `SQLITE_BUSY`; final symbol count consistent | chaos |
+| CBS-S-16 | Chaos: file mutated during scan | Modify (append 10k lines) a file mid-`codebase-index` run | Scan completes without crash; staleness eventually `true` (`FILE_WATCH_TTL_MS=300000` debounce); next scan converges on new content | chaos |
 
 ## Helpers
 
@@ -41,15 +41,15 @@
 
 ## Environment
 
-| Variable                          | Default    | Relevance                                                |
+| Variable | Default | Relevance |
 | :-------------------------------- | :--------- | :------------------------------------------------------- |
-| `CODEBASE_INDEX_PARSE_TIMEOUT_MS` | `10000`    | Per-file parse deadline; CBS-S-14 guards event-loop hang |
-| `CODEBASE_INDEX_WORKERS`          | `4`        | Worker concurrency; CBS-S-15 asserts no slot leak        |
-| `CODE_SEARCH_CACHE_MAX_BYTES`     | `16777216` | Process-shared content cache byte cap                    |
-| `CODE_SEARCH_CACHE_MAX_FILES`     | `256`      | Content cache file-count cap                             |
-| `CODE_SEARCH_MAX_REGEX_LENGTH`    | `200`      | CBS-S-11 upper bound for `content` regex                 |
-| `INDEX_STALENESS_TTL_MS`          | `30000`    | Staleness cache TTL for `index_status`                   |
-| `MCP_RUNTIME_PROFILE`             | `full`     | `minimal` disables index worker; fallback to staleness   |
+| `CODEBASE_INDEX_PARSE_TIMEOUT_MS` | `10000` | Per-file parse deadline; CBS-S-14 guards event-loop hang |
+| `CODEBASE_INDEX_WORKERS` | `4` | Worker concurrency; CBS-S-15 asserts no slot leak |
+| `CODE_SEARCH_CACHE_MAX_BYTES` | `16777216` | Process-shared content cache byte cap |
+| `CODE_SEARCH_CACHE_MAX_FILES` | `256` | Content cache file-count cap |
+| `CODE_SEARCH_MAX_REGEX_LENGTH` | `200` | CBS-S-11 upper bound for `content` regex |
+| `INDEX_STALENESS_TTL_MS` | `30000` | Staleness cache TTL for `index_status` |
+| `MCP_RUNTIME_PROFILE` | `full` | `minimal` disables index worker; fallback to staleness |
 
 ## Notes
 

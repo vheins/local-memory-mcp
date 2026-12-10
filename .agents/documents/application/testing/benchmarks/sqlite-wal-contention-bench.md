@@ -12,14 +12,14 @@
 
 ## Summary
 
-| Scenario   | Writers | Ops | Busy | Other | Wall (ms) | p50 (ms) | p95 (ms) | Max (ms) |
+| Scenario | Writers | Ops | Busy | Other | Wall (ms) | p50 (ms) | p95 (ms) | Max (ms) |
 | ---------- | ------: | --: | ---: | ----: | --------: | -------: | -------: | -------: |
-| N=10 run 1 |      10 | 100 |    0 |     0 |      2829 |    1.070 |  148.502 |    346.0 |
-| N=10 run 2 |      10 | 100 |    0 |     0 |      3006 |    1.168 |  137.412 |    196.6 |
-| N=10 run 3 |      10 | 100 |    0 |     0 |      2893 |    1.183 |   91.784 |    249.3 |
-| N=10 run 4 |      10 | 100 |    0 |     0 |      2728 |    0.872 |   89.816 |    161.2 |
-| N=50 run 1 |      50 | 500 |    0 |     0 |     15149 |    1.795 |  542.978 |   1678.7 |
-| N=50 run 2 |      50 | 500 |    0 |     0 |     14062 |    1.239 |  750.719 |   1873.5 |
+| N=10 run 1 | 10 | 100 | 0 | 0 | 2829 | 1.070 | 148.502 | 346.0 |
+| N=10 run 2 | 10 | 100 | 0 | 0 | 3006 | 1.168 | 137.412 | 196.6 |
+| N=10 run 3 | 10 | 100 | 0 | 0 | 2893 | 1.183 | 91.784 | 249.3 |
+| N=10 run 4 | 10 | 100 | 0 | 0 | 2728 | 0.872 | 89.816 | 161.2 |
+| N=50 run 1 | 50 | 500 | 0 | 0 | 15149 | 1.795 | 542.978 | 1678.7 |
+| N=50 run 2 | 50 | 500 | 0 | 0 | 14062 | 1.239 | 750.719 | 1873.5 |
 
 - Total errors: 0 (busy 0, other 0) in EVERY run at both N=10 and N=50.
 - Latency (p50/p95) is recorded only, never hard-asserted; timing is host-dependent.
@@ -30,19 +30,19 @@
 
 ### N=10 writers (default)
 
-| Run | Ops | Busy | Other | Wall (ms) | p50 (ms) | p95 (ms) | Max (ms) | Assert                            |
+| Run | Ops | Busy | Other | Wall (ms) | p50 (ms) | p95 (ms) | Max (ms) | Assert |
 | --- | --: | ---: | ----: | --------: | -------: | -------: | -------: | --------------------------------- |
-| 1   | 100 |    0 |     0 |      2829 |    1.070 |  148.502 |    346.0 | busy==0, other==0, latencies==100 |
-| 2   | 100 |    0 |     0 |      3006 |    1.168 |  137.412 |    196.6 | busy==0, other==0, latencies==100 |
-| 3   | 100 |    0 |     0 |      2893 |    1.183 |   91.784 |    249.3 | busy==0, other==0, latencies==100 |
-| 4   | 100 |    0 |     0 |      2728 |    0.872 |   89.816 |    161.2 | busy==0, other==0, latencies==100 |
+| 1 | 100 | 0 | 0 | 2829 | 1.070 | 148.502 | 346.0 | busy==0, other==0, latencies==100 |
+| 2 | 100 | 0 | 0 | 3006 | 1.168 | 137.412 | 196.6 | busy==0, other==0, latencies==100 |
+| 3 | 100 | 0 | 0 | 2893 | 1.183 | 91.784 | 249.3 | busy==0, other==0, latencies==100 |
+| 4 | 100 | 0 | 0 | 2728 | 0.872 | 89.816 | 161.2 | busy==0, other==0, latencies==100 |
 
 ### N=50 writers (opt-in, `WAL_CONTENTION_LARGE=1`)
 
-| Run | Ops | Busy | Other | Wall (ms) | p50 (ms) | p95 (ms) | Max (ms) | Assert                            |
+| Run | Ops | Busy | Other | Wall (ms) | p50 (ms) | p95 (ms) | Max (ms) | Assert |
 | --- | --: | ---: | ----: | --------: | -------: | -------: | -------: | --------------------------------- |
-| 1   | 500 |    0 |     0 |     15149 |    1.795 |  542.978 |   1678.7 | busy==0, other==0, latencies==500 |
-| 2   | 500 |    0 |     0 |     14062 |    1.239 |  750.719 |   1873.5 | busy==0, other==0, latencies==500 |
+| 1 | 500 | 0 | 0 | 15149 | 1.795 | 542.978 | 1678.7 | busy==0, other==0, latencies==500 |
+| 2 | 500 | 0 | 0 | 14062 | 1.239 | 750.719 | 1873.5 | busy==0, other==0, latencies==500 |
 
 ### Key observations
 
@@ -63,19 +63,19 @@
 
 ## Constants
 
-| Constant                                   | Value                                                                       | Source                                                                       |
+| Constant | Value | Source |
 | ------------------------------------------ | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `MEMORY_DB_BUSY_TIMEOUT_MS` (busy_timeout) | 30000 ms (env `MEMORY_DB_BUSY_TIMEOUT_MS`)                                  | `src/mcp/utils/constants.ts:593`, applied at `src/mcp/storage/sqlite.ts:122` |
-| `SQLITE_WRITE_RETRY_ATTEMPTS`              | 3                                                                           | `src/mcp/utils/constants.ts:604`                                             |
-| `SQLITE_WRITE_RETRY_BASE_MS`               | 25 ms                                                                       | `src/mcp/utils/constants.ts:608`                                             |
-| `SQLITE_WRITE_RETRY_MAX_MS`                | 1000 ms                                                                     | `src/mcp/utils/constants.ts:610`                                             |
-| Retry backoff formula                      | exponential `base * 2^(N-1)` capped, plus half-range jitter                 | `src/mcp/storage/base.ts:54-58` (`computeRetryBackoffMs`)                    |
-| Retry wrapper                              | `runWithSqliteWriteRetry`                                                   | `src/mcp/storage/base.ts:79`                                                 |
-| Transaction discipline                     | `BEGIN IMMEDIATE` via `this.db.transaction(fn).immediate`                   | `src/mcp/storage/base.ts:138-139`                                            |
-| `journal_mode`                             | WAL                                                                         | `src/mcp/storage/sqlite.ts:104`                                              |
-| `synchronous`                              | NORMAL                                                                      | `src/mcp/storage/sqlite.ts:112`                                              |
-| `wal_autocheckpoint`                       | 1000                                                                        | `src/mcp/storage/sqlite.ts:127`                                              |
-| Transient error set retried                | SQLITE_BUSY, SQLITE_BUSY_SNAPSHOT, SQLITE_LOCKED, SQLITE_LOCKED_SHAREDCACHE | `src/mcp/storage/base.ts:30-35`                                              |
+| `MEMORY_DB_BUSY_TIMEOUT_MS` (busy_timeout) | 30000 ms (env `MEMORY_DB_BUSY_TIMEOUT_MS`) | `src/mcp/utils/constants.ts:593`, applied at `src/mcp/storage/sqlite.ts:122` |
+| `SQLITE_WRITE_RETRY_ATTEMPTS` | 3 | `src/mcp/utils/constants.ts:604` |
+| `SQLITE_WRITE_RETRY_BASE_MS` | 25 ms | `src/mcp/utils/constants.ts:608` |
+| `SQLITE_WRITE_RETRY_MAX_MS` | 1000 ms | `src/mcp/utils/constants.ts:610` |
+| Retry backoff formula | exponential `base * 2^(N-1)` capped, plus half-range jitter | `src/mcp/storage/base.ts:54-58` (`computeRetryBackoffMs`) |
+| Retry wrapper | `runWithSqliteWriteRetry` | `src/mcp/storage/base.ts:79` |
+| Transaction discipline | `BEGIN IMMEDIATE` via `this.db.transaction(fn).immediate` | `src/mcp/storage/base.ts:138-139` |
+| `journal_mode` | WAL | `src/mcp/storage/sqlite.ts:104` |
+| `synchronous` | NORMAL | `src/mcp/storage/sqlite.ts:112` |
+| `wal_autocheckpoint` | 1000 | `src/mcp/storage/sqlite.ts:127` |
+| Transient error set retried | SQLITE_BUSY, SQLITE_BUSY_SNAPSHOT, SQLITE_LOCKED, SQLITE_LOCKED_SHAREDCACHE | `src/mcp/storage/base.ts:30-35` |
 
 ## Tuning Recommendations
 
@@ -97,17 +97,17 @@ WAL_CONTENTION_LARGE=1 npx vitest run src/mcp/tests/sqlite.wal-contention.perf.t
 
 ## Environment
 
-| Key               | Value                                    |
+| Key | Value |
 | ----------------- | ---------------------------------------- |
-| commitSha         | 37cbc1493f115f60851215de9c3ad523fcc3a956 |
-| branch            | main (test file untracked/new)           |
-| node              | v24.16.0                                 |
-| betterSqlite3     | 12.9.0                                   |
-| sqliteVersion     | 3.53.0                                   |
-| pageSize          | 4096                                     |
-| journal_mode      | WAL                                      |
-| synchronous       | NORMAL                                   |
-| busyTimeoutMs     | 30000                                    |
-| walAutocheckpoint | 1000                                     |
-| isolatedTempDb    | yes                                      |
-| date              | 2026-09-20                               |
+| commitSha | 37cbc1493f115f60851215de9c3ad523fcc3a956 |
+| branch | main (test file untracked/new) |
+| node | v24.16.0 |
+| betterSqlite3 | 12.9.0 |
+| sqliteVersion | 3.53.0 |
+| pageSize | 4096 |
+| journal_mode | WAL |
+| synchronous | NORMAL |
+| busyTimeoutMs | 30000 |
+| walAutocheckpoint | 1000 |
+| isolatedTempDb | yes |
+| date | 2026-09-20 |

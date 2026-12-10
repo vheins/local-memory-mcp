@@ -13,24 +13,24 @@
 
 ## Matrix
 
-| ID       | Scenario                                                | Input                                                                                                                                                         | Expected                                                                                       | Type     |
+| ID | Scenario | Input | Expected | Type |
 | :------- | :------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------ | :--------------------------------------------------------------------------------------------- | :------- |
-| STD-C-01 | Create global standard                                  | `standard-write{name:"No any",content:"Forbid any type, use unknown instead.",tags:["ts"],metadata:{},is_global:true}`                                        | Row inserted with `is_global=1`, `code` assigned, visible without `owner` and `repo` filter    | positive |
-| STD-C-02 | Create repo-scoped standard                             | `standard-write{name:"API naming",content:"Use kebab-case for API routes.",tags:["api"],metadata:{},is_global:false,owner:"vheins",repo:"app"}`               | Row with `is_global=0`, `owner=vheins, repo=app`; not visible from `(other, other)`            | positive |
-| STD-C-03 | Global visible across all scopes                        | Seed 1 global plus 1 scoped to `vheins/app`; `standard-read{query:"any",owner:"other",repo:"other"}`                                                          | Global returned; scoped not returned                                                           | positive |
-| STD-C-04 | Tag filter `tag:ts` narrows results                     | Seed standards with `tags=["ts"]` and `tags=["php"]`; `standard-read{query:"tag:ts"}`                                                                         | Only `ts`-tagged rows returned                                                                 | positive |
-| STD-C-05 | Language filter narrows results                         | `standard-read{query:"language:php"}` (auto-extracted `key:value` tag)                                                                                        | Only `language=php` rows returned; residual query stripped correctly                           | positive |
-| STD-C-06 | Bulk create via `standards[]`                           | `standard-write{standards:[{name:"A",content:"Rule A content here",tags:["a"],metadata:{}},{name:"B",content:"Rule B content here",tags:["b"],metadata:{}}]}` | Both inserted; individual `code` values returned                                               | positive |
-| STD-C-07 | Update existing standard by `code`                      | `standard-write{code:"STD-001",content:"Updated content for STD-001 rule"}`                                                                                   | Row updated; `updated_at` bumped; other fields unchanged                                       | positive |
-| STD-C-08 | Delete by `code` cascades vectors                       | `standard-delete{code:"STD-001"}`                                                                                                                             | Row removed; `standard_vectors` CASCADE deleted; subsequent `standard-read` does not return it | positive |
-| STD-C-09 | Create without `name` rejected                          | `standard-write{content:"Valid content here",tags:["ts"],metadata:{}}` (no `name`)                                                                            | `VALIDATION_ERROR`; `details` cites `name` required (3–255 chars)                              | negative |
-| STD-C-10 | Content too short rejected                              | `standard-write{name:"Xyz",content:"short",tags:["ts"],metadata:{}}` (`minLength 10`)                                                                         | `VALIDATION_ERROR`; `details` cites `content` length at least 10                               | negative |
-| STD-C-11 | Update non-existent `code` rejected                     | `standard-write{code:"STD-9999",content:"Updated content for missing"}`                                                                                       | `NOT_FOUND` envelope (`code:"NOT_FOUND"`)                                                      | negative |
-| STD-C-12 | SQL injection in `query` neutralized                    | `standard-read{query:"\" OR 1=1 --"}`                                                                                                                         | Treated as literal tokens; no table dump; no SQLite error                                      | security |
-| STD-C-13 | Cross-site scripting payload in `content` stored safely | `content:"<img onerror=alert(1)>"`                                                                                                                            | Stored verbatim; `standard-read` returns verbatim; dashboard renders escaped; no execution     | security |
-| STD-C-14 | Scope tampering not escalatable to global               | Attempt `standard-write{code:"SCOPED-1",is_global:true}` or query scoped row from wrong `owner`                                                               | Not promoted, not visible as global to unauthorized scope; second query returns empty          | security |
-| STD-C-15 | Chaos: concurrent writes to same tag                    | 20 parallel `standard-write` with `tags:["ts"]` under same scope                                                                                              | All 20 inserted with unique `code`; no duplicate-code race; store consistent                   | chaos    |
-| STD-C-16 | Chaos: read during bulk delete                          | Parallel `standard-delete{codes:[...]}` plus 50 `standard-read` loops                                                                                         | No WAL deadlock; readers eventually see deletions; no `SQLITE_BUSY`                            | chaos    |
+| STD-C-01 | Create global standard | `standard-write{name:"No any",content:"Forbid any type, use unknown instead.",tags:["ts"],metadata:{},is_global:true}` | Row inserted with `is_global=1`, `code` assigned, visible without `owner` and `repo` filter | positive |
+| STD-C-02 | Create repo-scoped standard | `standard-write{name:"API naming",content:"Use kebab-case for API routes.",tags:["api"],metadata:{},is_global:false,owner:"vheins",repo:"app"}` | Row with `is_global=0`, `owner=vheins, repo=app`; not visible from `(other, other)` | positive |
+| STD-C-03 | Global visible across all scopes | Seed 1 global plus 1 scoped to `vheins/app`; `standard-read{query:"any",owner:"other",repo:"other"}` | Global returned; scoped not returned | positive |
+| STD-C-04 | Tag filter `tag:ts` narrows results | Seed standards with `tags=["ts"]` and `tags=["php"]`; `standard-read{query:"tag:ts"}` | Only `ts`-tagged rows returned | positive |
+| STD-C-05 | Language filter narrows results | `standard-read{query:"language:php"}` (auto-extracted `key:value` tag) | Only `language=php` rows returned; residual query stripped correctly | positive |
+| STD-C-06 | Bulk create via `standards[]` | `standard-write{standards:[{name:"A",content:"Rule A content here",tags:["a"],metadata:{}},{name:"B",content:"Rule B content here",tags:["b"],metadata:{}}]}` | Both inserted; individual `code` values returned | positive |
+| STD-C-07 | Update existing standard by `code` | `standard-write{code:"STD-001",content:"Updated content for STD-001 rule"}` | Row updated; `updated_at` bumped; other fields unchanged | positive |
+| STD-C-08 | Delete by `code` cascades vectors | `standard-delete{code:"STD-001"}` | Row removed; `standard_vectors` CASCADE deleted; subsequent `standard-read` does not return it | positive |
+| STD-C-09 | Create without `name` rejected | `standard-write{content:"Valid content here",tags:["ts"],metadata:{}}` (no `name`) | `VALIDATION_ERROR`; `details` cites `name` required (3–255 chars) | negative |
+| STD-C-10 | Content too short rejected | `standard-write{name:"Xyz",content:"short",tags:["ts"],metadata:{}}` (`minLength 10`) | `VALIDATION_ERROR`; `details` cites `content` length at least 10 | negative |
+| STD-C-11 | Update non-existent `code` rejected | `standard-write{code:"STD-9999",content:"Updated content for missing"}` | `NOT_FOUND` envelope (`code:"NOT_FOUND"`) | negative |
+| STD-C-12 | SQL injection in `query` neutralized | `standard-read{query:"\" OR 1=1 --"}` | Treated as literal tokens; no table dump; no SQLite error | security |
+| STD-C-13 | Cross-site scripting payload in `content` stored safely | `content:"<img onerror=alert(1)>"` | Stored verbatim; `standard-read` returns verbatim; dashboard renders escaped; no execution | security |
+| STD-C-14 | Scope tampering not escalatable to global | Attempt `standard-write{code:"SCOPED-1",is_global:true}` or query scoped row from wrong `owner` | Not promoted, not visible as global to unauthorized scope; second query returns empty | security |
+| STD-C-15 | Chaos: concurrent writes to same tag | 20 parallel `standard-write` with `tags:["ts"]` under same scope | All 20 inserted with unique `code`; no duplicate-code race; store consistent | chaos |
+| STD-C-16 | Chaos: read during bulk delete | Parallel `standard-delete{codes:[...]}` plus 50 `standard-read` loops | No WAL deadlock; readers eventually see deletions; no `SQLITE_BUSY` | chaos |
 
 ## Helpers
 
@@ -42,13 +42,13 @@
 
 ## Environment
 
-| Variable                     | Default | Relevance                                                             |
+| Variable | Default | Relevance |
 | :--------------------------- | :------ | :-------------------------------------------------------------------- |
-| `MCP_RUNTIME_PROFILE`        | `full`  | Standards catalog behaves identically across all profiles             |
-| `ACTION_LOG_MAX_ROWS`        | `10000` | Audit log cap; mutations emit action log rows                         |
+| `MCP_RUNTIME_PROFILE` | `full` | Standards catalog behaves identically across all profiles |
+| `ACTION_LOG_MAX_ROWS` | `10000` | Audit log cap; mutations emit action log rows |
 | `WAL_CHECKPOINT_INTERVAL_MS` | `10000` | WAL checkpoint cadence; concurrent delete plus read must not deadlock |
-| `VECTOR_CANDIDATE_CAP`       | `100`   | Hybrid search candidate ceiling for `standard-read` ranking           |
-| `DEFAULT_BATCH_SIZE`         | `100`   | Rows per DB transaction for bulk `standards[]`                        |
+| `VECTOR_CANDIDATE_CAP` | `100` | Hybrid search candidate ceiling for `standard-read` ranking |
+| `DEFAULT_BATCH_SIZE` | `100` | Rows per DB transaction for bulk `standards[]` |
 
 ## Notes
 

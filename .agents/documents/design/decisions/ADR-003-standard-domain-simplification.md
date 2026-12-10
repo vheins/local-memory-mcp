@@ -39,11 +39,11 @@ Problems found:
 
 #### `standard-write`
 
-| Input                                    | Detect                 | Action                                                                                             |
+| Input | Detect | Action |
 | ---------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------- |
-| `standards: [...]`                       | Array present          | **Bulk** — each item infers on its own (create if name+content present, update if id/code present) |
-| `name` + `content` (without `id`/`code`) | Create fields complete | **Single create** — conflict check threshold 0.82                                                  |
-| `id` / `code`                            | Identifier             | **Single update** — also conflict check                                                            |
+| `standards: [...]` | Array present | **Bulk** — each item infers on its own (create if name+content present, update if id/code present) |
+| `name` + `content` (without `id`/`code`) | Create fields complete | **Single create** — conflict check threshold 0.82 |
+| `id` / `code` | Identifier | **Single update** — also conflict check |
 
 **Fix applied:**
 
@@ -53,30 +53,30 @@ Problems found:
 
 #### `standard-read`
 
-| Input           | Detect            | Action                                       |
+| Input | Detect | Action |
 | --------------- | ----------------- | -------------------------------------------- |
-| `id` / `code`   | Single identifier | **Detail single** — full CodingStandardEntry |
-| `ids` / `codes` | Array identifier  | **Detail bulk** — array of entries           |
-| `query`         | Query string      | **Search** — hybrid scoring (4 components)   |
-| (nothing)       | Fallback          | **List all** — default limit 20              |
+| `id` / `code` | Single identifier | **Detail single** — full CodingStandardEntry |
+| `ids` / `codes` | Array identifier | **Detail bulk** — array of entries |
+| `query` | Query string | **Search** — hybrid scoring (4 components) |
+| (nothing) | Fallback | **List all** — default limit 20 |
 
 #### `standard-delete`
 
-| Input   | Detect     | Action         |
+| Input | Detect | Action |
 | ------- | ---------- | -------------- |
-| `id`    | UUID       | Single by UUID |
-| `code`  | Code       | Single by code |
-| `ids`   | Array UUID | Bulk by UUID   |
-| `codes` | Array code | Bulk by codes  |
+| `id` | UUID | Single by UUID |
+| `code` | Code | Single by code |
+| `ids` | Array UUID | Bulk by UUID |
+| `codes` | Array code | Bulk by codes |
 
 ### Schema Size Estimation
 
-| New Tool          | Covers                               | Estimated Schema |
+| New Tool | Covers | Estimated Schema |
 | ----------------- | ------------------------------------ | ---------------- |
-| `standard-write`  | store + update + bulk                | ~1,800 chars     |
-| `standard-read`   | search + detail single + detail bulk | ~1,000 chars     |
-| `standard-delete` | single + bulk by id/code/ids/codes   | ~600 chars       |
-| **Total**         |                                      | **~3,400 chars** |
+| `standard-write` | store + update + bulk | ~1,800 chars |
+| `standard-read` | search + detail single + detail bulk | ~1,000 chars |
+| `standard-delete` | single + bulk by id/code/ids/codes | ~600 chars |
+| **Total** |  | **~3,400 chars** |
 
 ## Consequences
 

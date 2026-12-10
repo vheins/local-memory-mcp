@@ -10,13 +10,13 @@ The design defers trigram mid-word matching and offloads embeddings to an async 
 
 ## 2. User Stories
 
-| #   | As a ...             | I want ...                                                                    | So that ...                                                     |
+| # | As a ... | I want ... | So that ... |
 | --- | -------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| 1   | Agent (S0 hydrate)   | to recall memories relevant to my current task via `memory-read(query)`       | I start with prior decisions and patterns without hallucinating |
-| 2   | Agent (during work)  | to search with inline tags like `tag:a,b lang:ts` auto-extracted into filters | I can narrow scope without learning structured param syntax     |
-| 3   | Agent (detail fetch) | to fetch a memory by `code` or `id` after a prompt injection                  | I get full context for a referenced decision                    |
-| 4   | Orchestrator (recap) | to call `memory-read` with no params and get a repo summary                   | I brief the team without scanning all memories                  |
-| 5   | Reviewer / Dashboard | to list memories with pagination and see `hit_count`/`recall_rate`            | I audit utility and decay                                       |
+| 1 | Agent (S0 hydrate) | to recall memories relevant to my current task via `memory-read(query)` | I start with prior decisions and patterns without hallucinating |
+| 2 | Agent (during work) | to search with inline tags like `tag:a,b lang:ts` auto-extracted into filters | I can narrow scope without learning structured param syntax |
+| 3 | Agent (detail fetch) | to fetch a memory by `code` or `id` after a prompt injection | I get full context for a referenced decision |
+| 4 | Orchestrator (recap) | to call `memory-read` with no params and get a repo summary | I brief the team without scanning all memories |
+| 5 | Reviewer / Dashboard | to list memories with pagination and see `hit_count`/`recall_rate` | I audit utility and decay |
 
 ## 3. Business Logic (Pseudocode)
 
@@ -136,14 +136,14 @@ Indexes: `idx_memories_scope_type_created`, `idx_memories_scope_hit_count`; FTS5
 
 ## 6. Public Interface
 
-| Tool             | Mode              | Key Params                                                                                                          | Returns                                                |
+| Tool | Mode | Key Params | Returns |
 | :--------------- | :---------------- | :------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------- |
-| `memory-read`    | SEARCH            | `query`, `owner`/`repo`, `tags`, `scope{branch,folder,language}`, `is_global`, `include_archived`, `limit`/`offset` | Ranked `Memory[]` + `total`                            |
-| `memory-read`    | DETAIL            | `id`/`code` or `ids`/`codes` (bulk)                                                                                 | Full `Memory` object(s) with `hit_count`/`recall_rate` |
-| `memory-read`    | RECAP             | (no query/id) + `owner`/`repo`                                                                                      | `memory_summary` + recent activity stats               |
-| `memory-write`   | CREATE/UPDATE/ACK | `type`, `title`, `content`, `importance`, `scope`, `tags`, `acknowledge`                                            | Created/updated `Memory` + queued embedding job        |
-| `memory-delete`  | DELETE            | `id`/`code` or `ids`/`codes`                                                                                        | Soft-delete confirmation                               |
-| `repo-summarize` | ROLLUP            | `owner`, `repo`, `signals[]`                                                                                        | Updated `memory_summary`                               |
+| `memory-read` | SEARCH | `query`, `owner`/`repo`, `tags`, `scope{branch,folder,language}`, `is_global`, `include_archived`, `limit`/`offset` | Ranked `Memory[]` + `total` |
+| `memory-read` | DETAIL | `id`/`code` or `ids`/`codes` (bulk) | Full `Memory` object(s) with `hit_count`/`recall_rate` |
+| `memory-read` | RECAP | (no query/id) + `owner`/`repo` | `memory_summary` + recent activity stats |
+| `memory-write` | CREATE/UPDATE/ACK | `type`, `title`, `content`, `importance`, `scope`, `tags`, `acknowledge` | Created/updated `Memory` + queued embedding job |
+| `memory-delete` | DELETE | `id`/`code` or `ids`/`codes` | Soft-delete confirmation |
+| `repo-summarize` | ROLLUP | `owner`, `repo`, `signals[]` | Updated `memory_summary` |
 
 Inline tag syntax (auto-extracted): `tag:a,b`, `lang:ts`, `branch:main`, `folder:src/mcp` — unknown keys stay free-text.
 
@@ -157,13 +157,13 @@ Inline tag syntax (auto-extracted): `tag:a,b`, `lang:ts`, `branch:main`, `folder
 
 ## 8. Limitations
 
-| Limitation                   | Detail                                                                    | Mitigation                                             |
+| Limitation | Detail | Mitigation |
 | :--------------------------- | :------------------------------------------------------------------------ | :----------------------------------------------------- |
-| No trigram mid-word match    | FTS5 `unicode61` + `*` prefix only; substring mid-word not guaranteed     | Use semantic vector for conceptual recall              |
-| Semantic lag window          | Vectors offloaded; brief window (<1s) where new memories are lexical-only | FTS covers immediacy; RRF converges after worker batch |
-| `minimal` profile no vectors | Semantic enrichment unavailable                                           | Lexical search remains functional                      |
-| Tag extraction scope         | Only known keys (`tag`, `lang`/`language`, `branch`, `folder`) extracted  | Unknown keys intentionally remain free-text            |
-| WAL checkpoint interval      | 10s floor between checkpoints under write burst                           | Tuned via `WAL_CHECKPOINT_INTERVAL_MS`                 |
+| No trigram mid-word match | FTS5 `unicode61` + `*` prefix only; substring mid-word not guaranteed | Use semantic vector for conceptual recall |
+| Semantic lag window | Vectors offloaded; brief window (<1s) where new memories are lexical-only | FTS covers immediacy; RRF converges after worker batch |
+| `minimal` profile no vectors | Semantic enrichment unavailable | Lexical search remains functional |
+| Tag extraction scope | Only known keys (`tag`, `lang`/`language`, `branch`, `folder`) extracted | Unknown keys intentionally remain free-text |
+| WAL checkpoint interval | 10s floor between checkpoints under write burst | Tuned via `WAL_CHECKPOINT_INTERVAL_MS` |
 
 ## 9. Compliance
 
@@ -185,14 +185,14 @@ Dashboard `Memories` tab (`src/dashboard/ui/src/lib/components/Memory*.svelte`):
 
 ## 11. Implementation Tasks
 
-| #   | Task                                                                 | Scope                                                                        |
+| # | Task | Scope |
 | --- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| 1   | FTS5 migration v10 + `unicode61` tokenizer + `memories_fts` triggers | `src/mcp/storage/migrations/v10-*.ts`                                        |
-| 2   | Vector table + embedding queue outbox (v09) + worker lease/backoff   | `src/mcp/storage/migrations/v09-*.ts`, `src/mcp/services/embedding-queue.ts` |
-| 3   | `memory-read` hybrid fusion (RRF) + inline tag extraction            | `src/mcp/tools/memory.read.ts`, `src/mcp/utils/query-tags.ts`                |
-| 4   | `memory-write` conflict check (0.85) + supersedes + soft-delete      | `src/mcp/tools/memory.write.ts`                                              |
-| 5   | `repo-summarize` rollup + `memory_summary` maintenance               | `src/mcp/tools/repo-summarize.ts`                                            |
-| 6   | Dashboard memories tab + search bar + detail drawer                  | `src/dashboard/ui/src/lib/components/Memory*.svelte`                         |
+| 1 | FTS5 migration v10 + `unicode61` tokenizer + `memories_fts` triggers | `src/mcp/storage/migrations/v10-*.ts` |
+| 2 | Vector table + embedding queue outbox (v09) + worker lease/backoff | `src/mcp/storage/migrations/v09-*.ts`, `src/mcp/services/embedding-queue.ts` |
+| 3 | `memory-read` hybrid fusion (RRF) + inline tag extraction | `src/mcp/tools/memory.read.ts`, `src/mcp/utils/query-tags.ts` |
+| 4 | `memory-write` conflict check (0.85) + supersedes + soft-delete | `src/mcp/tools/memory.write.ts` |
+| 5 | `repo-summarize` rollup + `memory_summary` maintenance | `src/mcp/tools/repo-summarize.ts` |
+| 6 | Dashboard memories tab + search bar + detail drawer | `src/dashboard/ui/src/lib/components/Memory*.svelte` |
 
 ## 12. Cross-References
 

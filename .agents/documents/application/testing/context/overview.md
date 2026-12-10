@@ -15,22 +15,22 @@ Key risks: unbounded context growth when observation volume is high, stale `repo
 
 ## Risk Register
 
-| Risk                               | Likelihood | Impact   | Mitigation in tests                                      |
+| Risk | Likelihood | Impact | Mitigation in tests |
 | :--------------------------------- | :--------- | :------- | :------------------------------------------------------- |
-| Unbounded context growth           | Medium     | High     | CTX-C-15: 200 observations plus `limit:100` → truncation |
-| `synthesize` hang without sampling | Low        | High     | CTX-C-10, CTX-C-16: `CAPABILITY_UNAVAILABLE` or abort    |
-| Stale `repo-summarize` signals     | Medium     | Medium   | CTX-C-03, CTX-C-07, CTX-C-08: archive and validation     |
-| Cross-repo observation leakage     | Medium     | Critical | CTX-C-14: scoped query returns only matching repo        |
-| Telemetry retention unbounded      | Low        | Medium   | `REUSE_TELEMETRY_MAX_ROWS=20000` cap                     |
+| Unbounded context growth | Medium | High | CTX-C-15: 200 observations plus `limit:100` → truncation |
+| `synthesize` hang without sampling | Low | High | CTX-C-10, CTX-C-16: `CAPABILITY_UNAVAILABLE` or abort |
+| Stale `repo-summarize` signals | Medium | Medium | CTX-C-03, CTX-C-07, CTX-C-08: archive and validation |
+| Cross-repo observation leakage | Medium | Critical | CTX-C-14: scoped query returns only matching repo |
+| Telemetry retention unbounded | Low | Medium | `REUSE_TELEMETRY_MAX_ROWS=20000` cap |
 
 ## Pyramid
 
-| Layer       | Marker                  | Focus                                                                                                                                | Example                                                         | Share |
+| Layer | Marker | Focus | Example | Share |
 | :---------- | :---------------------- | :----------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------- | :---- |
-| Unit        | `*.test.ts`             | Token budgeting (`KG_CONTEXT_TEXT_TOKENS=40`), observation filter parsing, `repo-summarize` `signals` caps, telemetry retention math | `KG_CONTEXT_TEXT_TOKENS` limit helper, signal length guard      | 65%   |
-| Integration | `*.integration.test.ts` | Tool route → store: `observation-write` → `observation-read` and `agent-context` → `repo-summarize` via `createTestStore()`          | `observation-write` → `agent-context` recall round-trip         | 25%   |
-| E2E         | `*.e2e.test.ts`         | Full agent loop: write observations → `agent-context` → `synthesize` (sampling) → act                                                | Sampling-dependent synthesize end-to-end with graceful fallback | 8%    |
-| Perf        | `*.perf.test.ts`        | Context compilation under many observations (hundreds) plus token budget eviction                                                    | `KG_MAX_CONTEXT_ENTITIES=50` plus token budget stress           | 2%    |
+| Unit | `*.test.ts` | Token budgeting (`KG_CONTEXT_TEXT_TOKENS=40`), observation filter parsing, `repo-summarize` `signals` caps, telemetry retention math | `KG_CONTEXT_TEXT_TOKENS` limit helper, signal length guard | 65% |
+| Integration | `*.integration.test.ts` | Tool route → store: `observation-write` → `observation-read` and `agent-context` → `repo-summarize` via `createTestStore()` | `observation-write` → `agent-context` recall round-trip | 25% |
+| E2E | `*.e2e.test.ts` | Full agent loop: write observations → `agent-context` → `synthesize` (sampling) → act | Sampling-dependent synthesize end-to-end with graceful fallback | 8% |
+| Perf | `*.perf.test.ts` | Context compilation under many observations (hundreds) plus token budget eviction | `KG_MAX_CONTEXT_ENTITIES=50` plus token budget stress | 2% |
 
 End-to-end tests prove the agent loop end-to-end; they mock MCP sampling for the positive path and assert `CAPABILITY_UNAVAILABLE` for the negative path. Perf asserts truncation under `KG_MAX_CONTEXT_ENTITIES` plus `KG_CONTEXT_TEXT_TOKENS`, not exact throughput. Unit layer covers guard logic; integration covers store recall.
 

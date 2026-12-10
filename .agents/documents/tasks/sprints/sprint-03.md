@@ -14,13 +14,13 @@
 
 ## Deliverables
 
-| #   | Artifact                        | Detail                                                                 | Canonical                                                               |
+| # | Artifact | Detail | Canonical |
 | :-- | :------------------------------ | :--------------------------------------------------------------------- | :---------------------------------------------------------------------- |
-| 1   | `.github/workflows/ci.yml`      | `type-check` + `lint` + `test --coverage` blocking (PR + `main`)       | `../../_tasks/testing-standardization.md` TST-013                       |
-| 2   | `.github/workflows/release.yml` | Gated on CI — no publish when CI fails (`needs: ci` or equivalent)     | `release.yml` (future — gated after `ci.yml` lands)                     |
-| 3   | Coverage floors                 | `70/70/70/60` enforced; `vitest --coverage` blocking unmuted           | [`../../testing.md`](../../testing.md) §7.1 · `vitest.config.ts`        |
-| 4   | `copy-grammar-wasm.sh` ordering | CI runs grammar WASM build before tests (tree-sitter)                  | [`../../testing.md`](../../testing.md) · `AGENTS.md` verification order |
-| 5   | Docs sync                       | `tasks/` bridges + `roadmap` + `manifest` updated; `_tasks/` untouched | [`manifest.md`](manifest.md) · [`../roadmap.md`](../roadmap.md)         |
+| 1 | `.github/workflows/ci.yml` | `type-check` + `lint` + `test --coverage` blocking (PR + `main`) | `../../_tasks/testing-standardization.md` TST-013 |
+| 2 | `.github/workflows/release.yml` | Gated on CI — no publish when CI fails (`needs: ci` or equivalent) | `release.yml` (future — gated after `ci.yml` lands) |
+| 3 | Coverage floors | `70/70/70/60` enforced; `vitest --coverage` blocking unmuted | [`../../testing.md`](../../testing.md) §7.1 · `vitest.config.ts` |
+| 4 | `copy-grammar-wasm.sh` ordering | CI runs grammar WASM build before tests (tree-sitter) | [`../../testing.md`](../../testing.md) · `AGENTS.md` verification order |
+| 5 | Docs sync | `tasks/` bridges + `roadmap` + `manifest` updated; `_tasks/` untouched | [`manifest.md`](manifest.md) · [`../roadmap.md`](../roadmap.md) |
 
 ## Planned acceptance criteria
 

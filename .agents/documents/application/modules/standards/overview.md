@@ -11,13 +11,13 @@ Unlike memories (episodic knowledge), standards are prescriptive and durable. Th
 
 ## Module Position
 
-| Dimension  | Value                                                               |
+| Dimension | Value |
 | :--------- | :------------------------------------------------------------------ |
-| Manifest # | 3 — `standards`                                                     |
-| Scope      | `owner/repo` isolated; `is_global` cross-repo broadcast             |
-| Tools      | 3 — `standard-read`, `standard-write`, `standard-delete`            |
-| Storage    | `coding_standards` table + `standard_vectors` (FTS + vector hybrid) |
-| Consumer   | Agents (hydrate), reviewers, dashboard catalog UI                   |
+| Manifest # | 3 — `standards` |
+| Scope | `owner/repo` isolated; `is_global` cross-repo broadcast |
+| Tools | 3 — `standard-read`, `standard-write`, `standard-delete` |
+| Storage | `coding_standards` table + `standard_vectors` (FTS + vector hybrid) |
+| Consumer | Agents (hydrate), reviewers, dashboard catalog UI |
 
 Related modules: [Memory](../memory/overview.md) (episodic recall) · [Tasks](../tasks/overview.md) (execution) · [Handoffs](../handoffs/overview.md) (coordination) · [Codebase Index](../codebase-index/overview.md) (symbol grounding)
 
@@ -27,21 +27,21 @@ Related modules: [Memory](../memory/overview.md) (episodic recall) · [Tasks](..
 
 Auto-infers mode from params:
 
-| Mode   | Trigger                         | Behavior                                                                                          |
+| Mode | Trigger | Behavior |
 | :----- | :------------------------------ | :------------------------------------------------------------------------------------------------ |
-| SEARCH | `query` present                 | Hybrid FTS + vector scoring per SPEC-001; honors `language`, `stack`, `tags`, `is_global` filters |
-| DETAIL | `id` / `code` / `ids` / `codes` | Single or bulk fetch by UUID or short code                                                        |
-| LIST   | neither `query` nor `id`/`code` | Paginated listing with `limit`/`offset`, scoped by `owner`/`repo`                                 |
+| SEARCH | `query` present | Hybrid FTS + vector scoring per SPEC-001; honors `language`, `stack`, `tags`, `is_global` filters |
+| DETAIL | `id` / `code` / `ids` / `codes` | Single or bulk fetch by UUID or short code |
+| LIST | neither `query` nor `id`/`code` | Paginated listing with `limit`/`offset`, scoped by `owner`/`repo` |
 
 Supports inline `key:value` tags extracted from `query` (e.g., `language:typescript stack:svelte tag:a11y`). Unknown keys remain free-text.
 
 ### 2. `standard-write` — Unified Write (CREATE | UPDATE | BULK)
 
-| Mode   | Trigger                       | Behavior                                                                           |
+| Mode | Trigger | Behavior |
 | :----- | :---------------------------- | :--------------------------------------------------------------------------------- |
 | CREATE | `content` without `id`/`code` | Insert new standard; generates `id` (UUID v4), optional `code`, enqueues embedding |
-| UPDATE | `id` or `code` present        | Patch fields; re-enqueues vector if content changed                                |
-| BULK   | `standards[]` array           | Mixed create/update items; transactional per-item                                  |
+| UPDATE | `id` or `code` present | Patch fields; re-enqueues vector if content changed |
+| BULK | `standards[]` array | Mixed create/update items; transactional per-item |
 
 Required on create: `name` (3-255), `content` (≥10), `tags` (≥1), `metadata`. Optional: `language`, `stack`, `context`, `parent_id`, `is_global`.
 
@@ -53,12 +53,12 @@ Accepts `id`/`code` or `ids`/`codes` (bulk). Auto-infers UUID vs code. Removes r
 
 Every standard entry is a normative contract with four normative fields:
 
-| Field            | Semantics              | Example                                                 |
+| Field | Semantics | Example |
 | :--------------- | :--------------------- | :------------------------------------------------------ |
-| `context`        | When the rule applies  | "When writing Svelte 5 components"                      |
-| `content`        | What the rule mandates | "Use runes ($state, $derived) over stores"              |
-| `recommendation` | Concrete alternative   | "Replace `writable()` with `$state()`"                  |
-| `rationale`      | Why the rule exists    | "Rune reactivity is compiler-tracked and tree-shakable" |
+| `context` | When the rule applies | "When writing Svelte 5 components" |
+| `content` | What the rule mandates | "Use runes ($state, $derived) over stores" |
+| `recommendation` | Concrete alternative | "Replace `writable()` with `$state()`" |
+| `rationale` | Why the rule exists | "Rune reactivity is compiler-tracked and tree-shakable" |
 
 Supporting fields: `scope` (`owner`, `repo`, `folder`, `language`, `stack`), `tags`, `is_global`, `parent_id` (hierarchical grouping), `status` (`active`/`deprecated`/`superseded`).
 

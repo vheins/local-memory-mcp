@@ -40,36 +40,36 @@ Problems found:
 
 ### New Tools
 
-| Tool            | Covers                                  | Estimated Schema        |
+| Tool | Covers | Estimated Schema |
 | --------------- | --------------------------------------- | ----------------------- |
-| `handoff-write` | handoff-create + handoff-update         | ~700 chars              |
-| `handoff-read`  | handoff-list                            | ~400 chars              |
-| `claim-manage`  | task-claim + claim-release + claim-list | ~1,000 chars            |
-| **Total**       | **from 6 tools / 3,613 chars**          | **~2,100 chars (-42%)** |
+| `handoff-write` | handoff-create + handoff-update | ~700 chars |
+| `handoff-read` | handoff-list | ~400 chars |
+| `claim-manage` | task-claim + claim-release + claim-list | ~1,000 chars |
+| **Total** | **from 6 tools / 3,613 chars** | **~2,100 chars (-42%)** |
 
 ### Auto-infer Rules
 
 #### `handoff-write`
 
-| Input                    | Detect              | Action                                   |
+| Input | Detect | Action |
 | ------------------------ | ------------------- | ---------------------------------------- |
-| `from_agent` + `summary` | Create fields       | **Create handoff**                       |
-| `id` + `status`          | Identifier + status | **Update status** (accept/reject/expire) |
+| `from_agent` + `summary` | Create fields | **Create handoff** |
+| `id` + `status` | Identifier + status | **Update status** (accept/reject/expire) |
 
 #### `handoff-read`
 
-| Input     | Detect              | Action                              |
+| Input | Detect | Action |
 | --------- | ------------------- | ----------------------------------- |
 | (filters) | Status/agent filter | **List handoffs** — paginated, DESC |
 
 #### `claim-manage`
 
-| Input                                          | Detect       | Action                                       |
+| Input | Detect | Action |
 | ---------------------------------------------- | ------------ | -------------------------------------------- |
 | `agent` + `task_id`/`code` (without `release`) | Agent + task | **Claim task** — auto-promote to in_progress |
-| `agent` + `task_id`/`code` + `release: true`   | Release flag | **Release claim**                            |
-| `agent` only (without task_id)                 | Agent filter | **List claims by agent**                     |
-| (nothing)                                      | Fallback     | **List all active claims**                   |
+| `agent` + `task_id`/`code` + `release: true` | Release flag | **Release claim** |
+| `agent` only (without task_id) | Agent filter | **List claims by agent** |
+| (nothing) | Fallback | **List all active claims** |
 
 ### Cross-Cutting: `decision_refs` in task-write
 

@@ -17,22 +17,22 @@ Primary risks: lost handoffs (orphaned on completion when auto-expiry fails), do
 
 ## Risk Register
 
-| Risk                           | Likelihood | Impact   | Mitigation in tests                                        |
+| Risk | Likelihood | Impact | Mitigation in tests |
 | :----------------------------- | :--------- | :------- | :--------------------------------------------------------- |
-| Orphaned handoff on completion | Low        | High     | HND-C-06: completion expires linked handoffs               |
-| Double-accept race             | Low        | High     | HND-C-12: concurrent accept → idempotent or `CONFLICT`     |
-| Expired handoff acted upon     | Medium     | Medium   | HND-C-08: `active_only` filtering plus status enum         |
-| Cross-owner leakage            | Medium     | Critical | HND-C-14: cross-owner query returns empty                  |
-| Claim fencing bypass           | Low        | Critical | `claims.task_id` unique constraint; duplicate → `CONFLICT` |
+| Orphaned handoff on completion | Low | High | HND-C-06: completion expires linked handoffs |
+| Double-accept race | Low | High | HND-C-12: concurrent accept → idempotent or `CONFLICT` |
+| Expired handoff acted upon | Medium | Medium | HND-C-08: `active_only` filtering plus status enum |
+| Cross-owner leakage | Medium | Critical | HND-C-14: cross-owner query returns empty |
+| Claim fencing bypass | Low | Critical | `claims.task_id` unique constraint; duplicate → `CONFLICT` |
 
 ## Pyramid
 
-| Layer       | Marker                  | Focus                                                                                                        | Example                                                          | Share |
+| Layer | Marker | Focus | Example | Share |
 | :---------- | :---------------------- | :----------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------- | :---- |
-| Unit        | `*.test.ts`             | Expiry calculation, status guards, `to_agent` resolution, `task_comments` audit shape                        | Handoff status transition helpers in `src/mcp/tools/handoff*.ts` | 60%   |
-| Integration | `*.integration.test.ts` | Tool route → store: `handoff-write` → `handoff-read` → `claim-manage` via `createTestStore()`                | Round-trip with claim interaction                                | 25%   |
-| E2E         | `*.e2e.test.ts`         | Full coordination: agent A creates handoff → agent B `accepted` → claims task → completes (expires siblings) | Cross-agent task handoff flow across `S0` to `Close`             | 13%   |
-| Perf        | `*.perf.test.ts`        | List and search over many handoffs with pagination (`limit` and `offset`)                                    | `handoff-read` pagination stress with hundreds of rows           | 2%    |
+| Unit | `*.test.ts` | Expiry calculation, status guards, `to_agent` resolution, `task_comments` audit shape | Handoff status transition helpers in `src/mcp/tools/handoff*.ts` | 60% |
+| Integration | `*.integration.test.ts` | Tool route → store: `handoff-write` → `handoff-read` → `claim-manage` via `createTestStore()` | Round-trip with claim interaction | 25% |
+| E2E | `*.e2e.test.ts` | Full coordination: agent A creates handoff → agent B `accepted` → claims task → completes (expires siblings) | Cross-agent task handoff flow across `S0` to `Close` | 13% |
+| Perf | `*.perf.test.ts` | List and search over many handoffs with pagination (`limit` and `offset`) | `handoff-read` pagination stress with hundreds of rows | 2% |
 
 End-to-end tests prove the orchestrator delegation protocol end-to-end. Perf asserts pagination stability under load, not exact throughput. Unit layer covers guard logic; integration covers store invariants.
 

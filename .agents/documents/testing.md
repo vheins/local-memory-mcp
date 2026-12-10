@@ -19,13 +19,13 @@ domain-entity naming) and `~/.agents/rules/development-quality.md` (minimum
 
 ## 1. Tooling & Configuration
 
-| Item                     | Value                                                                                                                            |
+| Item | Value |
 | :----------------------- | :------------------------------------------------------------------------------------------------------------------------------- |
-| Runner                   | **Vitest** `^4.1.7`                                                                                                              |
-| Coverage                 | `@vitest/coverage-v8` `^4.1.7` (evaluated on `--coverage` runs; not yet a blocking CI gate — see [Coverage](#7-coverage-policy)) |
-| Property-based           | `@fast-check/vitest` `^0.3.0` + `fast-check` `^4.6.0`                                                                            |
-| UI DOM                   | `jsdom` `^30.0.0`                                                                                                                |
-| Type-check (tests incl.) | `npm run type-check` (`tsc --noEmit && tsc -p tsconfig.test.json && svelte-check`)                                               |
+| Runner | **Vitest** `^4.1.7` |
+| Coverage | `@vitest/coverage-v8` `^4.1.7` (evaluated on `--coverage` runs; not yet a blocking CI gate — see [Coverage](#7-coverage-policy)) |
+| Property-based | `@fast-check/vitest` `^0.3.0` + `fast-check` `^4.6.0` |
+| UI DOM | `jsdom` `^30.0.0` |
+| Type-check (tests incl.) | `npm run type-check` (`tsc --noEmit && tsc -p tsconfig.test.json && svelte-check`) |
 
 ### 1.1 Root config — `vitest.config.ts`
 
@@ -81,13 +81,13 @@ Exactly two allowed patterns. There is NO third pattern.
 Every non-UI test file lives in a `tests/` directory that **mirrors the module
 path** of the subject under test:
 
-| Subject module                         | Test location                                      |
+| Subject module | Test location |
 | :------------------------------------- | :------------------------------------------------- |
-| `src/mcp/tools/memory.write.ts`        | `src/mcp/tests/memory.write.test.ts`               |
-| `src/mcp/codebase-index/services/*.ts` | `src/mcp/tests/codebase-index/services/*.test.ts`  |
-| `src/dashboard/controllers/*.ts`       | `src/dashboard/tests/*.integration.test.ts`        |
-| `src/dashboard/routes/*.ts`            | `src/dashboard/tests/routes/*.integration.test.ts` |
-| `src/mcp/utils/sql-builder.ts`         | `src/mcp/tests/utils/sql-builder.test.ts`          |
+| `src/mcp/tools/memory.write.ts` | `src/mcp/tests/memory.write.test.ts` |
+| `src/mcp/codebase-index/services/*.ts` | `src/mcp/tests/codebase-index/services/*.test.ts` |
+| `src/dashboard/controllers/*.ts` | `src/dashboard/tests/*.integration.test.ts` |
+| `src/dashboard/routes/*.ts` | `src/dashboard/tests/routes/*.integration.test.ts` |
+| `src/mcp/utils/sql-builder.ts` | `src/mcp/tests/utils/sql-builder.test.ts` |
 
 Real, verified examples: `src/mcp/tests/memory.write.test.ts`,
 `src/mcp/tests/codebase-index/mcp-tools.integration.test.ts`,
@@ -104,10 +104,10 @@ Shared fixtures for the server scope live in `src/mcp/tests/fixtures/`
 Every UI test file sits in an `__tests__/` directory that is a direct child of
 the directory containing its subject:
 
-| Subject file                                           | Test path                                                             |
+| Subject file | Test path |
 | ------------------------------------------------------ | --------------------------------------------------------------------- |
-| `src/dashboard/ui/src/components/ArenaLegend.svelte`   | `src/dashboard/ui/src/components/__tests__/ArenaLegend.test.ts`       |
-| `src/dashboard/ui/src/lib/focusTrap.ts`                | `src/dashboard/ui/src/lib/__tests__/focusTrap.test.ts`                |
+| `src/dashboard/ui/src/components/ArenaLegend.svelte` | `src/dashboard/ui/src/components/__tests__/ArenaLegend.test.ts` |
+| `src/dashboard/ui/src/lib/focusTrap.ts` | `src/dashboard/ui/src/lib/__tests__/focusTrap.test.ts` |
 | `src/dashboard/ui/src/lib/arena/ArenaLayoutManager.ts` | `src/dashboard/ui/src/lib/arena/__tests__/ArenaLayoutManager.test.ts` |
 
 ### 2.3 Banned locations
@@ -135,12 +135,12 @@ the directory containing its subject:
 Exactly four file suffixes exist. The suffix IS the scope declaration — a
 reader MUST be able to infer what the file does from the name alone.
 
-| Marker      | Suffix                  | Scope                                                                                                  | Verified examples                                                                                |
+| Marker | Suffix | Scope | Verified examples |
 | ----------- | ----------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| Unit        | `*.test.ts`             | One module, one layer, no live server, no network                                                      | `src/mcp/tests/memory.write.test.ts`, `src/dashboard/ui/src/components/__tests__/TopBar.test.ts` |
-| Integration | `*.integration.test.ts` | Crosses component boundaries (router → DB, express → store); uses in-memory SQLite (`createTestStore`) | `src/mcp/tests/codebase-index/mcp-tools.integration.test.ts`                                     |
-| E2E         | `*.e2e.test.ts`         | Full toolchain / high-complexity flows                                                                 | `src/mcp/tests/tasks.e2e.test.ts`                                                                |
-| Perf        | `*.perf.test.ts`        | Performance characteristics (frame-constant reuse, allocation, timing bounds)                          | `src/dashboard/ui/src/lib/kg/__tests__/KGNeuralRenderer.perf.test.ts`                            |
+| Unit | `*.test.ts` | One module, one layer, no live server, no network | `src/mcp/tests/memory.write.test.ts`, `src/dashboard/ui/src/components/__tests__/TopBar.test.ts` |
+| Integration | `*.integration.test.ts` | Crosses component boundaries (router → DB, express → store); uses in-memory SQLite (`createTestStore`) | `src/mcp/tests/codebase-index/mcp-tools.integration.test.ts` |
+| E2E | `*.e2e.test.ts` | Full toolchain / high-complexity flows | `src/mcp/tests/tasks.e2e.test.ts` |
+| Perf | `*.perf.test.ts` | Performance characteristics (frame-constant reuse, allocation, timing bounds) | `src/dashboard/ui/src/lib/kg/__tests__/KGNeuralRenderer.perf.test.ts` |
 
 ### 3.1 Hard rules
 
@@ -172,12 +172,12 @@ with repo-specific binding below. Every assertion is placed in **exactly ONE**
 layer. There is no duplication permission — a rule asserted at the Service
 layer MUST NOT repeat in the State layer.
 
-| Layer   | Where it lives in this repo                                           | MUST assert                                        | MUST NOT assert                            |
+| Layer | Where it lives in this repo | MUST assert | MUST NOT assert |
 | ------- | --------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------ |
-| DB      | `src/mcp/tests/*.test.ts` (sqlite, migrations, FTS)                   | Integrity, FKs, unique indexes, cascades, defaults | Business rules, UI logic                   |
-| Service | `src/mcp/tests/` + `src/dashboard/tests/services/`                    | Domain calcs, business rules, action outcomes      | DB constraints, UI validation              |
-| State   | `src/mcp/tests/tasks-transition.test.ts` (status transitions, guards) | Status transitions, guards, workflow rules         | DB integrity, UI rendering                 |
-| UI      | `src/dashboard/ui/src/**/__tests__/`                                  | Rendering, events, a11y, focus/modal behaviour     | Business calcs, DB logic, domain decisions |
+| DB | `src/mcp/tests/*.test.ts` (sqlite, migrations, FTS) | Integrity, FKs, unique indexes, cascades, defaults | Business rules, UI logic |
+| Service | `src/mcp/tests/` + `src/dashboard/tests/services/` | Domain calcs, business rules, action outcomes | DB constraints, UI validation |
+| State | `src/mcp/tests/tasks-transition.test.ts` (status transitions, guards) | Status transitions, guards, workflow rules | DB integrity, UI rendering |
+| UI | `src/dashboard/ui/src/**/__tests__/` | Rendering, events, a11y, focus/modal behaviour | Business calcs, DB logic, domain decisions |
 
 ### 4.1 Hard rules
 
@@ -223,18 +223,18 @@ These land in the SAME file; empty it or drop either → review fail.
 
 ## 6. Running Tests
 
-| Command                           | Effect                                                                           |
+| Command | Effect |
 | --------------------------------- | -------------------------------------------------------------------------------- |
-| `npm run test`                    | Full suite (all projects), run once (`vitest --run`)                             |
-| `npm run test:watch`              | Watch mode (`vitest`)                                                            |
-| `npm run test:unit`               | `vitest --run --project unit` — only `*.test.ts` (non-integration/e2e/perf)      |
-| `npm run test:integration`        | `vitest --run --project integration` — only `*.integration.test.ts`              |
-| `npm run test:e2e`                | `vitest --run --project e2e` — only `*.e2e.test.ts`                              |
-| `npm run test:perf`               | `vitest --run --project perf` — only `*.perf.test.ts`                            |
-| `npx vitest --run --project onnx` | `onnx` project — the real-ONNX tests, serialized (REL-051, see §6.2)             |
-| `npx vitest run <file-or-dir>`    | Scoped run (any path from §2)                                                    |
-| `npm run test -- --coverage`      | Full suite with V8 coverage report (reporter: text / text-summary / json / html) |
-| `npm run type-check`              | `tsc` (src + `tsconfig.test.json` incl. `src/**/*.test.ts`) + `svelte-check`     |
+| `npm run test` | Full suite (all projects), run once (`vitest --run`) |
+| `npm run test:watch` | Watch mode (`vitest`) |
+| `npm run test:unit` | `vitest --run --project unit` — only `*.test.ts` (non-integration/e2e/perf) |
+| `npm run test:integration` | `vitest --run --project integration` — only `*.integration.test.ts` |
+| `npm run test:e2e` | `vitest --run --project e2e` — only `*.e2e.test.ts` |
+| `npm run test:perf` | `vitest --run --project perf` — only `*.perf.test.ts` |
+| `npx vitest --run --project onnx` | `onnx` project — the real-ONNX tests, serialized (REL-051, see §6.2) |
+| `npx vitest run <file-or-dir>` | Scoped run (any path from §2) |
+| `npm run test -- --coverage` | Full suite with V8 coverage report (reporter: text / text-summary / json / html) |
+| `npm run type-check` | `tsc` (src + `tsconfig.test.json` incl. `src/**/*.test.ts`) + `svelte-check` |
 
 ### 6.1 Scoped-run recipes (all verified to resolve)
 
@@ -288,11 +288,11 @@ parallel CI run, i.e. a memory/native flake. Four files load REAL ONNX and are
 partitioned into the `onnx` project (excluded from `unit`/`perf` so each runs
 exactly once):
 
-| File                               | Why real ONNX                                                 |
+| File | Why real ONNX |
 | ---------------------------------- | ------------------------------------------------------------- |
-| `vectors.worker-parity.test.ts`    | `createFeatureExtractor` + worker `RealVectorStore.embed`     |
-| `embedding-smoke.test.ts`          | `RealVectorStore.initialize` / `upsert`                       |
-| `lightness.perf.test.ts`           | `RealVectorStore.initialize` / `embed`                        |
+| `vectors.worker-parity.test.ts` | `createFeatureExtractor` + worker `RealVectorStore.embed` |
+| `embedding-smoke.test.ts` | `RealVectorStore.initialize` / `upsert` |
+| `lightness.perf.test.ts` | `RealVectorStore.initialize` / `embed` |
 | `daemon-init-latency.perf.test.ts` | boots a daemon whose embedding worker backfills via real ONNX |
 
 Files that MOCK `@xenova/transformers` or inject a fake extractor do NOT load
@@ -372,14 +372,14 @@ The config (REFACTOR-TST-003, live) is:
 The modules targeted by the standardization initiative now have direct
 suites (committed, conformant, part of the 157-file suite in §6.2):
 
-| Module                                                              | Suite location                                     | Files | Task    |
+| Module | Suite location | Files | Task |
 | ------------------------------------------------------------------- | -------------------------------------------------- | ----- | ------- |
-| `src/mcp/utils/` (`uuid`, `sql-builder`, `pagination`, `vector`, …) | `src/mcp/tests/utils/`                             | 16    | TST-006 |
-| `src/mcp/interfaces/` (`express`, `index`, `prompt`)                | `src/mcp/tests/interfaces/`                        | 3     | TST-007 |
-| `src/dashboard/routes/` (10 route groups)                           | `src/dashboard/tests/routes/*.integration.test.ts` | 10    | TST-008 |
-| `src/dashboard/services/` (12 services incl. `statsCache`)          | `src/dashboard/tests/services/`                    | 12    | TST-009 |
-| `src/dashboard/lib/` (`context.ts`, `jsonApi.ts`)                   | `src/dashboard/tests/lib/`                         | 2     | TST-010 |
-| `src/mcp/prompts/` (`loader`, `registry`)                           | `src/mcp/tests/prompts/`                           | 2     | TST-011 |
+| `src/mcp/utils/` (`uuid`, `sql-builder`, `pagination`, `vector`, …) | `src/mcp/tests/utils/` | 16 | TST-006 |
+| `src/mcp/interfaces/` (`express`, `index`, `prompt`) | `src/mcp/tests/interfaces/` | 3 | TST-007 |
+| `src/dashboard/routes/` (10 route groups) | `src/dashboard/tests/routes/*.integration.test.ts` | 10 | TST-008 |
+| `src/dashboard/services/` (12 services incl. `statsCache`) | `src/dashboard/tests/services/` | 12 | TST-009 |
+| `src/dashboard/lib/` (`context.ts`, `jsonApi.ts`) | `src/dashboard/tests/lib/` | 2 | TST-010 |
+| `src/mcp/prompts/` (`loader`, `registry`) | `src/mcp/tests/prompts/` | 2 | TST-011 |
 
 The pre-initiative suites (legacy `src/mcp/tests/` tree,
 `src/dashboard/tests/controllers.integration.test.ts` +
@@ -430,11 +430,11 @@ _Repository-level standard. Last reviewed 2026-08-10 (REFACTOR-TST-014)._
 
 ## 10. Change Log
 
-| Date       | Task             | Change                                                                                                                                            |
+| Date | Task | Change |
 | ---------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-08-09 | REFACTOR-TST-001 | Authored this standard.                                                                                                                           |
-| 2026-08-09 | REFACTOR-TST-002 | Fixed stale test-path references (paths, counts).                                                                                                 |
-| 2026-08-09 | REFACTOR-TST-003 | §1.1/§6/§7: projects partition + flag-gated coverage config.                                                                                      |
-| 2026-08-09 | REFACTOR-TST-005 | §3.1: `spec_compliance` → `spec-compliance`, legacy `e2e.test.ts` → `e2e.e2e.test.ts`.                                                            |
-| 2026-08-10 | FIX-381          | §6.2/§7/§7.0: positive-only include partition; real coverage numbers; root cause note.                                                            |
+| 2026-08-09 | REFACTOR-TST-001 | Authored this standard. |
+| 2026-08-09 | REFACTOR-TST-002 | Fixed stale test-path references (paths, counts). |
+| 2026-08-09 | REFACTOR-TST-003 | §1.1/§6/§7: projects partition + flag-gated coverage config. |
+| 2026-08-09 | REFACTOR-TST-005 | §3.1: `spec_compliance` → `spec-compliance`, legacy `e2e.test.ts` → `e2e.e2e.test.ts`. |
+| 2026-08-10 | FIX-381 | §6.2/§7/§7.0: positive-only include partition; real coverage numbers; root cause note. |
 | 2026-08-10 | REFACTOR-TST-014 | Final pass: shipped-suite inventory (§7.1), suite counts 157 files / 2287 tests, coverage totals re-verified from `coverage/coverage-final.json`. |

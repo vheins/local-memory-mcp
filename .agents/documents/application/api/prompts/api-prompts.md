@@ -6,7 +6,7 @@
 
 `prompt-read` is a read-only alias/proxy for the protocol-level `prompts/*` surface (`prompts/list` + `prompts/get`). It mirrors the same catalog and content from `src/mcp/prompts/definitions/` so tool-only clients (e.g. OpenCode) can discover and invoke prompts as tools without `prompts/*` support.
 
-| Tool          | Kind | Auto-infer Mode          | Description                                                 |
+| Tool | Kind | Auto-infer Mode | Description |
 | :------------ | :--- | :----------------------- | :---------------------------------------------------------- |
 | `prompt-read` | read | none→LIST, `name`→DETAIL | Prompt catalog / prompt content with `{{var}}` substitution |
 
@@ -14,10 +14,10 @@ It does NOT replace `prompts/*`; both surface the same files.
 
 **Auto-infer:**
 
-| Params         | Mode   | Result                                             |
+| Params | Mode | Result |
 | :------------- | :----- | :------------------------------------------------- |
-| none           | LIST   | Catalog of `{name, description, agent, arguments}` |
-| `name` present | DETAIL | Loads prompt with `{{var}}` substitution           |
+| none | LIST | Catalog of `{name, description, agent, arguments}` |
+| `name` present | DETAIL | Loads prompt with `{{var}}` substitution |
 
 **Allowlist:** Only prompts defined in `src/mcp/prompts/definitions/` are resolvable. Unknown or path-traversal names return `NOT_FOUND` error envelope (`schema:"tool-error"`, `code:"NOT_FOUND"`).
 
@@ -25,10 +25,10 @@ It does NOT replace `prompts/*`; both surface the same files.
 
 ## 2. Authentication
 
-| Surface                                 | Auth | Details                                                                          |
+| Surface | Auth | Details |
 | :-------------------------------------- | :--- | :------------------------------------------------------------------------------- |
-| MCP stdio `tools/call`                  | None | No Bearer. Session `owner`/`repo` from git remote injected as `{{current_repo}}` |
-| Protocol `prompts/list` + `prompts/get` | None | Same catalog, native MCP sampling path                                           |
+| MCP stdio `tools/call` | None | No Bearer. Session `owner`/`repo` from git remote injected as `{{current_repo}}` |
+| Protocol `prompts/list` + `prompts/get` | None | Same catalog, native MCP sampling path |
 
 No `owner`/`repo` params needed — prompt catalog is global, content injection uses session `current_repo`/`current_owner` automatically.
 
@@ -36,18 +36,18 @@ No `owner`/`repo` params needed — prompt catalog is global, content injection 
 
 ### prompt-read LIST (catalog)
 
-| Name     | Type      | Required | Default | Description                 |
+| Name | Type | Required | Default | Description |
 | :------- | :-------- | :------- | :------ | :-------------------------- |
-| _(none)_ | —         | —        | —       | No `name` → returns catalog |
-| `json`   | `boolean` | No       | `false` | Return `structuredContent`  |
+| _(none)_ | — | — | — | No `name` → returns catalog |
+| `json` | `boolean` | No | `false` | Return `structuredContent` |
 
 ### prompt-read DETAIL (prompt content)
 
-| Name        | Type      | Required | Default | Description                                                                        |
+| Name | Type | Required | Default | Description |
 | :---------- | :-------- | :------- | :------ | :--------------------------------------------------------------------------------- |
-| `name`      | `string`  | Yes      | —       | Prompt name (allowlist, e.g. `server-instructions`, `task-execute`)                |
-| `arguments` | `object`  | No       | `{}`    | `{{var}}` substitution map (reserved `current_repo`/`current_owner` auto-injected) |
-| `json`      | `boolean` | No       | `false` | Return `structuredContent` with `messages[]`                                       |
+| `name` | `string` | Yes | — | Prompt name (allowlist, e.g. `server-instructions`, `task-execute`) |
+| `arguments` | `object` | No | `{}` | `{{var}}` substitution map (reserved `current_repo`/`current_owner` auto-injected) |
+| `json` | `boolean` | No | `false` | Return `structuredContent` with `messages[]` |
 
 Reserved injection: `{{current_repo}}` = session repo (e.g. `local-memory-mcp`), `{{current_owner}}` = session owner (e.g. `vheins`). Never pass these in `arguments` — they are overwritten.
 
@@ -67,11 +67,11 @@ Error on unknown name:
 
 Content-Type: `application/json` via `tools/call` (`params.name` + `params.arguments`).
 
-| Field       | Type      | Required           | Schema                   | Description       |
+| Field | Type | Required | Schema | Description |
 | :---------- | :-------- | :----------------- | :----------------------- | :---------------- |
-| `name`      | `string`  | LIST:No DETAIL:Yes | `minLength:1`, allowlist | Prompt identifier |
-| `arguments` | `object`  | No                 | `Record<string,string>`  | Substitution vars |
-| `json`      | `boolean` | No                 | default `false`          | Structured flag   |
+| `name` | `string` | LIST:No DETAIL:Yes | `minLength:1`, allowlist | Prompt identifier |
+| `arguments` | `object` | No | `Record<string,string>` | Substitution vars |
+| `json` | `boolean` | No | default `false` | Structured flag |
 
 LIST request body:
 
@@ -312,11 +312,11 @@ components:
 
 ## 8. Cross-References
 
-| Link                                                | Description                                |
+| Link | Description |
 | :-------------------------------------------------- | :----------------------------------------- |
-| `../../../src/mcp/prompts/server/instructions.md`   | Canonical 20-tool contract (prompt-read §) |
-| `../../../src/mcp/prompts/definitions/`             | Prompt source files (allowlist)            |
-| `../../../src/mcp/types/tool-definitions/prompt.ts` | Derived JSON Schema                        |
-| `../../../src/mcp/tools/schemas/prompt.ts`          | Zod schema                                 |
-| `../memory/api-memory.md`                           | Memory API                                 |
-| `../tasks/api-tasks.md`                             | Tasks API                                  |
+| `../../../src/mcp/prompts/server/instructions.md` | Canonical 20-tool contract (prompt-read §) |
+| `../../../src/mcp/prompts/definitions/` | Prompt source files (allowlist) |
+| `../../../src/mcp/types/tool-definitions/prompt.ts` | Derived JSON Schema |
+| `../../../src/mcp/tools/schemas/prompt.ts` | Zod schema |
+| `../memory/api-memory.md` | Memory API |
+| `../tasks/api-tasks.md` | Tasks API |
