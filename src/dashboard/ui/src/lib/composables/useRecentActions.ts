@@ -9,7 +9,22 @@ export interface RecentActionsState {
 	hasReachedStart: boolean;
 }
 
-export function createRecentActionsHandler(onLoadPage: (page: number, append?: boolean) => Promise<unknown>) {
+export type RecentActionsOrder = "chat" | "newest-first";
+
+/**
+ * Activity timeline state + rendering helpers.
+ *
+ * `order` selects the vertical layout:
+ * - `"chat"` (default, FloatingChat): oldest at top, newest at bottom; older
+ *   pages prepend above and the viewport anchors to the bottom.
+ * - `"newest-first"` (ActivityView): newest at top, oldest below; older pages
+ *   append below and the viewport starts at the top.
+ */
+export function createRecentActionsHandler(
+	onLoadPage: (page: number, append?: boolean) => Promise<unknown>,
+	order: RecentActionsOrder = "chat"
+) {
+	const bottomAnchored = order === "chat";
 	const state = writable<RecentActionsState>({
 		expandedResponses: new Set(),
 		isLoadingMore: false,
@@ -188,10 +203,10 @@ export function createRecentActionsHandler(onLoadPage: (page: number, append?: b
 
 	const groupedActions = derived(recentActions, ($recentActions) => {
 		const groups: { date: string; items: RecentAction[] }[] = [];
-		// The store contains [Newest (p1), ..., Oldest (p1), Older (p2), ..., Oldest (p2)]
-		// We reverse it so it becomes [Oldest (p2), ..., Older (p2), Oldest (p1), ..., Newest (p1)]
-		// This gives us Oldest at TOP, Newest at BOTTOM.
-		const chronActions = [...$recentActions].reverse();
+		// The store contains [Newest (p1), ..., Oldest (p1), Older (p2), ..., Oldest (p2)].
+		// Chat order reverses it to [Oldest (p2), ..., Older (p2), Oldest (p1), ..., Newest (p1)]
+		// so oldest sits at TOP and newest at BOTTOM. Newest-first keeps the store order.
+		const chronActions = bottomAnchored ? [...$recentActions].reverse() : [...$recentActions];
 
 		chronActions.forEach((a) => {
 			const d = new Date(a.created_at);
@@ -241,17 +256,23 @@ export function createRecentActionsHandler(onLoadPage: (page: number, append?: b
 		const totalItems = get(recentActionsTotalItems);
 		const currentPage = get(recentActionsPage);
 
-		if (chatContainer.scrollTop < 50 && currentActions.length < totalItems) {
+		const nearTop = chatContainer.scrollTop < 50;
+		const nearBottom = chatContainer.scrollTop + chatContainer.clientHeight >= chatContainer.scrollHeight - 50;
+		const atLoadEdge = bottomAnchored ? nearTop : nearBottom;
+
+		if (atLoadEdge && currentActions.length < totalItems) {
 			update((curr) => ({ ...curr, isLoadingMore: true }));
 			const prevScrollHeight = chatContainer.scrollHeight;
+			const prevScrollTop = chatContainer.scrollTop;
 			const nextPage = currentPage + 1;
 
 			await onLoadPage(nextPage, true);
 
-			if (chatContainer) {
-				setTimeout(() => {
-					chatContainer.scrollTop = chatContainer.scrollHeight - prevScrollHeight;
-				}, 0);
+			// Chat order prepends older rows above the viewport: keep the rows the
+			// user was reading in place. Newest-first appends below: scroll stays put.
+			if (bottomAnchored && chatContainer) {
+				const addedHeight = chatContainer.scrollHeight - prevScrollHeight;
+				chatContainer.scrollTop = prevScrollTop + addedHeight;
 			}
 
 			const updatedActions = get(recentActions);

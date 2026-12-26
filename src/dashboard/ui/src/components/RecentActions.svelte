@@ -1,33 +1,24 @@
 <script lang="ts">
-	import { onMount, afterUpdate, tick } from "svelte";
+	import { onMount } from "svelte";
 	import { createRecentActionsHandler } from "../lib/composables/useRecentActions";
 	import Icon from "../lib/Icon.svelte";
 	import Markdown from "./Markdown.svelte";
 
 	export let onLoadPage: (page: number, append?: boolean) => Promise<unknown> = async () => {};
 
-	const handler = createRecentActionsHandler(onLoadPage);
-	const { groupedActions, recentActions, recentActionsPage } = handler;
+	// The Activity timeline is newest-first from the top, matching the page copy.
+	const handler = createRecentActionsHandler(onLoadPage, "newest-first");
+	const { groupedActions, recentActions } = handler;
 	const handlerState = handler;
 
 	let chatContainer: HTMLDivElement | undefined = undefined;
 	let handleChatScroll: ((e: Event) => void) | undefined = undefined;
 
-	afterUpdate(() => {
-		// Only auto-scroll to bottom on INITIAL load (first page)
-		if ($recentActionsPage <= 1 && !$handlerState.isLoadingMore && $recentActions.length > 0) {
-			handler.scrollToBottom(chatContainer, "instant");
-		}
-	});
-
 	onMount(() => {
-		tick().then(() => {
-			handler.scrollToBottom(chatContainer, "instant");
-			if (chatContainer) {
-				handleChatScroll = (e) => handler.handleScroll(e, chatContainer);
-				chatContainer.addEventListener("scroll", handleChatScroll);
-			}
-		});
+		if (chatContainer) {
+			handleChatScroll = (e) => handler.handleScroll(e, chatContainer);
+			chatContainer.addEventListener("scroll", handleChatScroll, { passive: true });
+		}
 
 		return () => {
 			if (chatContainer && handleChatScroll) {
@@ -133,7 +124,7 @@
 
 <style>
 	.chat-container-viewport {
-		flex: 1;
+		max-height: 62vh;
 		overflow-y: auto;
 		padding: 24px 32px;
 		background: rgba(0, 0, 0, 0.02);

@@ -68,9 +68,7 @@
 
 <div class="activity-stack">
 	<Surface padding="none" label="Audit timeline">
-		<div class="timeline-scroll">
-			<RecentActions {onLoadPage} />
-		</div>
+		<RecentActions {onLoadPage} />
 	</Surface>
 
 	<Surface label="Create a task">
@@ -117,11 +115,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-4);
-	}
-
-	.timeline-scroll {
-		max-height: 62vh;
-		overflow-y: auto;
 	}
 
 	.composer {
