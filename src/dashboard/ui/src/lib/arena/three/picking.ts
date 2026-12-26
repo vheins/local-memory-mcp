@@ -45,12 +45,16 @@ export class ArenaPicker {
 	 * ray misses every target or the hit cannot be mapped to an id.
 	 */
 	pick(cx: number, cy: number, width: number, height: number, targets: PickTarget[]): PickResult | null {
+		// Aggregate LOD hides the workstation/agent meshes; hidden targets must
+		// not remain hoverable or selectable (raycast ignores object.visible).
+		const visibleTargets = targets.filter((t) => t.object.visible);
+		if (visibleTargets.length === 0) return null;
 		const ndc = screenToNdc(cx, cy, width, height);
 		this.raycaster.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), this.camera);
-		const objects = targets.map((t) => t.object);
+		const objects = visibleTargets.map((t) => t.object);
 		const hits = this.raycaster.intersectObjects(objects, false);
 		for (const hit of hits) {
-			const target = targets.find((t) => t.object === hit.object);
+			const target = visibleTargets.find((t) => t.object === hit.object);
 			if (!target) continue;
 			const index = hit.instanceId ?? 0;
 			const id = target.ids[index];
