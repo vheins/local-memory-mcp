@@ -225,7 +225,7 @@ export function buildArenaThreeScene(input: ArenaBuildInput): ArenaThreeSceneHan
 		agentMesh.name = "agents";
 		const dummy = new THREE.Object3D();
 		visibleAgents.forEach((agent, i) => {
-			dummy.position.set(agent.targetX - halfW, 18, agent.targetY - halfH);
+			dummy.position.set(agent.x - halfW, 18, agent.y - halfH);
 			dummy.updateMatrix();
 			agentMesh!.setMatrixAt(i, dummy.matrix);
 			agentMesh!.setColorAt(i, new THREE.Color(agent.color || "#8b5cf6"));
@@ -305,6 +305,9 @@ export function buildArenaThreeScene(input: ArenaBuildInput): ArenaThreeSceneHan
 				agentMesh!.setMatrixAt(i, dummy.matrix);
 			});
 			agentMesh.instanceMatrix.needsUpdate = true;
+			// Matrices moved: refresh the sphere so frustum culling and
+			// InstancedMesh.raycast test the live positions, not the old ones.
+			agentMesh.computeBoundingSphere();
 		},
 		updateSelectionRing(sceneData, hoveredId, selectedId) {
 			const pos = findEntityPosition(sceneData, selectedId) ?? findEntityPosition(sceneData, hoveredId);
