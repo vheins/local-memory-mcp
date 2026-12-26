@@ -14,12 +14,13 @@ import type { ArenaRendererLike } from "../arenaRendererContract";
 import { sectionsToZones } from "../arenaTransform-layout";
 import { getArenaLayoutManager } from "../arena-layout/ArenaLayoutManager";
 import type { ArenaLayoutManager } from "../arena-layout/ArenaLayoutManager";
-import { filterEquals, sceneSignature, getCanvasCssSize, type WanderState } from "../arena-renderer/utils";
+import { filterEquals, getCanvasCssSize, type WanderState } from "../arena-renderer/utils";
 import { updateAgents, updateHandoffAnim } from "../arena-renderer/physics";
 import { isAggregateLod } from "./camera";
 import { ArenaCameraController } from "./cameraController";
 import { ArenaPicker } from "./picking";
 import { buildArenaThreeScene, type ArenaThreeSceneHandle } from "./scene";
+import { arenaStructuralSignature } from "./structuralSignature";
 
 const MAX_DPR = 2;
 const SETTLE_FREEZE_FRAMES = 20;
@@ -112,7 +113,7 @@ export class ArenaThreeRenderer implements ArenaRendererLike {
 
 	// ── ArenaRendererLike ────────────────────────────────────────────────
 	update(scene: ArenaScene, layout: ArenaLayoutConfig, isDark: boolean): void {
-		const sig = sceneSignature(scene);
+		const sig = arenaStructuralSignature(scene);
 		const prevLayout = this.layout;
 		const prevIsDark = this.isDark;
 		this.sceneDirty = sig !== this.lastSignature;
@@ -323,7 +324,7 @@ export class ArenaThreeRenderer implements ArenaRendererLike {
 		});
 		this.sceneRoot.add(this.handle.root);
 		this.sceneRoot.background = new THREE.Color(this.isDark ? "#0a0e1a" : "#dde3ed");
-		this.lastSignature = sceneSignature(this.scene);
+		this.lastSignature = arenaStructuralSignature(this.scene);
 		this.sceneDirty = false;
 		// A fresh handle defaults to detailed LOD; re-apply the current LOD state
 		// before rendering so a rebuild while zoomed out stays in aggregate mode.

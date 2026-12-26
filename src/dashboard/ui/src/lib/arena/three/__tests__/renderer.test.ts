@@ -163,4 +163,17 @@ describe("ArenaThreeRenderer", () => {
 		expect(findByName<ThreeNS.InstancedMesh>(after.root, "workstations")!.visible).toBe(false);
 		expect(findByName<ThreeNS.Group>(after.root, "task-labels")!.visible).toBe(false);
 	});
+
+	it("does not rebuild the handle when a poll only changes live agent positions (FIXR-007)", () => {
+		renderer.update(makeScene([makeAgent("a1", { x: 200, y: 200 })], [makeTask("t1")]), LAYOUT, true);
+		const before = (renderer as unknown as { handle: unknown }).handle;
+
+		// Wander moved the live position: incremental sync, no full rebuild.
+		renderer.update(makeScene([makeAgent("a1", { x: 260, y: 230 })], [makeTask("t1")]), LAYOUT, true);
+		expect((renderer as unknown as { handle: unknown }).handle).toBe(before);
+
+		// A structural change (new task) still forces a rebuild.
+		renderer.update(makeScene([makeAgent("a1", { x: 260, y: 230 })], [makeTask("t1"), makeTask("t2")]), LAYOUT, true);
+		expect((renderer as unknown as { handle: unknown }).handle).not.toBe(before);
+	});
 });
