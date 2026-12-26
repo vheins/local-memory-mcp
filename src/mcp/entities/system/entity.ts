@@ -1,5 +1,5 @@
 import { BaseEntity } from "../../storage/base";
-import { MemoryEntry, MemoryRow } from "../../types";
+import { MemoryEntry, MemoryRow, MEMORY_STATUS_ACTIVE } from "../../types";
 import { TABLE_MEMORIES, Q_TABLE_TASKS, Q_TABLE_CLAIMS, Q_TABLE_HANDOFFS } from "../../utils/constants";
 import {
 	TASK_STATUS_BACKLOG,
@@ -171,26 +171,37 @@ export class SystemEntity extends BaseEntity {
 		};
 		topMemories: MemoryEntry[];
 	} {
+		// ADR-008: the dashboard repo-only view aggregates rows sharing the short
+		// repo name across owners and passes owner="". Keep that path repo-only
+		// (and active-only for memories, mirroring listMemoriesForDashboard's
+		// default) so GET /api/stats?repo=X agrees with GET /api/memories?repo=X.
+		// Explicit-owner callers keep the strict (owner, repo) predicate.
+		const repoOnly = !owner;
+		const memoryScope = repoOnly ? `repo = ? AND status = '${MEMORY_STATUS_ACTIVE}'` : "owner = ? AND repo = ?";
+		const memoryParams = repoOnly ? [repo] : [owner, repo];
+		const taskScope = repoOnly ? "repo = ?" : "owner = ? AND repo = ?";
+		const taskParams = repoOnly ? [repo] : [owner, repo];
+
 		const totalCountRow = this.get<{ count: number }>(
-			`SELECT COUNT(*) as count FROM ${TABLE_MEMORIES} WHERE owner = ? AND repo = ?`,
-			[owner, repo]
+			`SELECT COUNT(*) as count FROM ${TABLE_MEMORIES} WHERE ${memoryScope}`,
+			memoryParams
 		);
 		const avgImportanceRow = this.get<{ avg: number }>(
-			`SELECT AVG(importance) as avg FROM ${TABLE_MEMORIES} WHERE owner = ? AND repo = ?`,
-			[owner, repo]
+			`SELECT AVG(importance) as avg FROM ${TABLE_MEMORIES} WHERE ${memoryScope}`,
+			memoryParams
 		);
 		const totalHitCountRow = this.get<{ count: number }>(
-			`SELECT SUM(hit_count) as count FROM ${TABLE_MEMORIES} WHERE owner = ? AND repo = ?`,
-			[owner, repo]
+			`SELECT SUM(hit_count) as count FROM ${TABLE_MEMORIES} WHERE ${memoryScope}`,
+			memoryParams
 		);
 		const expiringSoonRow = this.get<{ count: number }>(
-			`SELECT COUNT(*) as count FROM ${TABLE_MEMORIES} WHERE owner = ? AND repo = ? AND expires_at IS NOT NULL AND expires_at > ? AND expires_at <= ?`,
-			[owner, repo, new Date().toISOString(), new Date(Date.now() + 7 * 86400 * 1000).toISOString()]
+			`SELECT COUNT(*) as count FROM ${TABLE_MEMORIES} WHERE ${memoryScope} AND expires_at IS NOT NULL AND expires_at > ? AND expires_at <= ?`,
+			[...memoryParams, new Date().toISOString(), new Date(Date.now() + 7 * 86400 * 1000).toISOString()]
 		);
 
 		const typeStats = this.all<{ type: string; count: number }>(
-			`SELECT type, COUNT(*) as count FROM ${TABLE_MEMORIES} WHERE owner = ? AND repo = ? GROUP BY type`,
-			[owner, repo]
+			`SELECT type, COUNT(*) as count FROM ${TABLE_MEMORIES} WHERE ${memoryScope} GROUP BY type`,
+			memoryParams
 		);
 		const byType: Record<string, number> = {};
 		typeStats.forEach((t) => {
@@ -198,15 +209,15 @@ export class SystemEntity extends BaseEntity {
 		});
 
 		const taskRows = this.all<{ status: string; count: number }>(
-			`SELECT status, COUNT(*) as count FROM ${Q_TABLE_TASKS} WHERE owner = ? AND repo = ? GROUP BY status`,
-			[owner, repo]
+			`SELECT status, COUNT(*) as count FROM ${Q_TABLE_TASKS} WHERE ${taskScope} GROUP BY status`,
+			taskParams
 		);
 
 		const taskStats = this.buildTaskStats(taskRows);
 
 		const topMemoriesRows = this.all<MemoryRow>(
-			`SELECT * FROM ${TABLE_MEMORIES} WHERE owner = ? AND repo = ? ORDER BY importance DESC, created_at DESC LIMIT 5`,
-			[owner, repo]
+			`SELECT * FROM ${TABLE_MEMORIES} WHERE ${memoryScope} ORDER BY importance DESC, created_at DESC LIMIT 5`,
+			memoryParams
 		);
 		const topMemories = topMemoriesRows.map((r) => this.rowToMemoryEntry(r));
 

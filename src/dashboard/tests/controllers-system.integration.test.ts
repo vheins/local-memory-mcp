@@ -196,4 +196,108 @@ describe("Dashboard Controllers — System API", () => {
 			spy.mockRestore();
 		});
 	});
+
+	// VISUAL-FIX-004 regression: the dashboard repo-only view aggregates rows
+	// sharing the short repo name across owners (ADR-008) and passes owner="".
+	// /api/stats?repo=X must count the same active repo rows as
+	// /api/memories?repo=X so the Overview stat card agrees with the listing.
+	describe("System API — repo-scoped stats agree with repo-scoped listing (VISUAL-FIX-004)", () => {
+		const seedMemory = (repo: string, owner: string, status: "active" | "archived" = "active") => {
+			const now = new Date().toISOString();
+			db.memories.insert({
+				id: randomUUID(),
+				type: "code_fact",
+				title: "repo-agreement seed",
+				content: "seeded for stats/list parity",
+				importance: 3,
+				agent: "test",
+				role: "backend",
+				model: "test",
+				scope: { owner, repo },
+				created_at: now,
+				updated_at: now,
+				completed_at: null,
+				hit_count: 0,
+				recall_count: 0,
+				last_used_at: null,
+				expires_at: null,
+				supersedes: null,
+				status,
+				tags: [],
+				metadata: {},
+				is_global: false
+			});
+		};
+
+		const seedTask = (repo: string, owner: string) => {
+			const now = new Date().toISOString();
+			const id = randomUUID();
+			db.tasks.insertTask({
+				id,
+				owner,
+				repo,
+				task_code: `T-PARITY-${id.slice(0, 8)}`,
+				phase: "test",
+				title: "repo-agreement task",
+				description: null,
+				status: "pending",
+				priority: 3,
+				agent: "",
+				role: "",
+				doc_path: null,
+				created_at: now,
+				updated_at: now,
+				in_progress_at: null,
+				finished_at: null,
+				canceled_at: null,
+				est_tokens: 0,
+				commit_id: null,
+				changed_files: [],
+				tags: [],
+				suggested_skills: [],
+				metadata: {},
+				parent_id: null,
+				depends_on: null
+			} as never);
+		};
+
+		afterEach(() => {
+			clearRepoStatsCache();
+		});
+
+		it("GET /api/stats?repo=X total matches GET /api/memories?repo=X totalItems across owners", async () => {
+			const repo = "parity-repo";
+			seedMemory(repo, "owner-a");
+			seedMemory(repo, "owner-a");
+			seedMemory(repo, "owner-b");
+			seedMemory(repo, "owner-b", "archived");
+			seedTask(repo, "owner-a");
+			seedTask(repo, "owner-b");
+
+			const statsRes = await fetch(`${baseUrl}/api/stats?repo=${repo}`);
+			expect(statsRes.status).toBe(200);
+			const statsAttrs = ((await statsRes.json()) as Record<string, any>).data.attributes;
+
+			const listRes = await fetch(`${baseUrl}/api/memories?repo=${repo}`);
+			expect(listRes.status).toBe(200);
+			const listBody = (await listRes.json()) as Record<string, any>;
+
+			// 3 active across both owners; archived row excluded from both paths.
+			expect(statsAttrs.total).toBe(3);
+			expect(statsAttrs.total).toBe(listBody.meta.totalItems);
+			// Tasks aggregate across owners on the repo-only view too.
+			expect(statsAttrs.taskStats.total).toBe(2);
+		});
+
+		it("explicit-owner stats keep the strict (owner, repo) scope", async () => {
+			const repo = "owner-scope-repo";
+			seedMemory(repo, "owner-a");
+			seedMemory(repo, "owner-b");
+
+			const res = await fetch(`${baseUrl}/api/stats?repo=${repo}&owner=owner-a`);
+			expect(res.status).toBe(200);
+			const attrs = ((await res.json()) as Record<string, any>).data.attributes;
+			expect(attrs.total).toBe(1);
+		});
+	});
 });
