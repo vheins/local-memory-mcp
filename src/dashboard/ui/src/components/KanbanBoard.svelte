@@ -44,6 +44,11 @@
 			await kanban.handleBulkDelete();
 		}
 	}
+
+	// Narrow viewports show one status column at a time via the status selector
+	// below; desktop keeps the full horizontal board. The active column is only
+	// styled away under the 720px media query.
+	let activeMobileStatus: string = COLUMNS[0].status;
 </script>
 
 <div>
@@ -69,12 +74,34 @@
 		</div>
 	</div>
 
+	<!-- Mobile status selector (one column at a time under 720px) -->
+	<div class="status-selector" role="group" aria-label="Filter by task status">
+		{#each COLUMNS as col (col.status)}
+			<button
+				type="button"
+				aria-pressed={activeMobileStatus === col.status}
+				class:active={activeMobileStatus === col.status}
+				style="--col-color:{col.color};--col-bg:{col.bg};--col-border:{col.border};"
+				on:click={() => {
+					activeMobileStatus = col.status;
+					liveRegionText = `${col.label} column shown`;
+				}}
+			>
+				<span class="status-dot"><Icon name={col.icon} size={12} strokeWidth={2} /></span>
+				<span class="status-label">{col.label}</span>
+				<span class="status-count">{$kanbanState.pagination[col.status]?.totalItems || 0}</span>
+			</button>
+		{/each}
+	</div>
+
 	<!-- Kanban Board -->
 	<div class="kanban-board">
 		{#each COLUMNS as col (col.status)}
 			<!-- svelte-ignore a11y-no-static-element-interactions -->
 			<div
-				class="kanban-col {$kanbanState.dragOverCol === col.status ? 'drag-over' : ''}"
+				class="kanban-col"
+				class:active-mobile={activeMobileStatus === col.status}
+				class:drag-over={$kanbanState.dragOverCol === col.status}
 				style="background:{col.bg};border:1px solid {col.border};padding:12px;border-radius:16px;transition: border-color 0.2s;"
 				on:dragover={(e) => kanban.handleDragOver(e, col.status)}
 				on:dragleave={() => kanban.handleDragLeave(col.status)}
@@ -222,6 +249,56 @@
 		border-radius: 9999px;
 	}
 
+	/* Mobile-only status selector: hidden on desktop where every column shows. */
+	.status-selector {
+		display: none;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-bottom: 10px;
+	}
+
+	.status-selector button {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		min-height: 40px;
+		padding: 4px 10px;
+		border-radius: 9999px;
+		border: 1px solid var(--color-border);
+		background: transparent;
+		color: var(--color-text-muted);
+		font-size: 0.72rem;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	.status-selector button.active {
+		background: var(--col-bg);
+		border-color: var(--col-color);
+		color: var(--color-text);
+	}
+
+	.status-dot {
+		display: inline-flex;
+		color: var(--col-color);
+		flex-shrink: 0;
+	}
+
+	.status-count {
+		font-size: 0.62rem;
+		padding: 0 5px;
+		border-radius: 9999px;
+		background: var(--col-bg);
+		border: 1px solid var(--col-border);
+		color: var(--col-color);
+	}
+
+	@media (pointer: coarse) {
+		.status-selector button {
+			min-height: 44px;
+		}
+	}
+
 	.empty-col {
 		text-align: center;
 		padding: 28px 8px;
@@ -273,6 +350,10 @@
 			flex-wrap: wrap;
 		}
 
+		.status-selector {
+			display: flex;
+		}
+
 		.kanban-board {
 			display: grid;
 			grid-template-columns: 1fr;
@@ -285,8 +366,8 @@
 			width: 100%;
 		}
 
-		.kanban-col > :global(.flex.flex-col) {
-			max-height: none !important;
+		.kanban-col:not(.active-mobile) {
+			display: none;
 		}
 
 		.bulk-actions-bar {
