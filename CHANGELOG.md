@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.0] — 2026-12-26
+
+### Added
+
+- **Three.js 3D renderer for the Agent Arena (`83c66cf2`):** the Arena now renders a WebGL2 scene with rooms, instanced workstations and agents, label sprites, raycast picking, a clamped orbit camera, and aggregate LOD. The renderer is lazy-loaded in its own `three` chunk and mounts only when WebGL2 is available; otherwise the existing Canvas 2D renderer takes over.
+- **Lazy `three` dependency in the dashboard UI workspace:** `three` (and `@types/three` for development) are loaded only when the 3D renderer is requested, so the default bundle stays unchanged.
+
+### Changed
+
+- **Arena overlays moved out of the canvas into the DOM flow (`83c66cf2`):** the minimap, zoom controls and event timeline no longer cover rooms; canvases are focusable and labelled with direct keyboard binding, the mobile header badge wraps, and the stage fits the viewport.
+- **Arena legibility and density (`83c66cf2`):** co-located agents are separated, handoff beams appear only on hover, selection or recent handoffs, task labels ellipsize by measured width with the full text in a tooltip, empty rooms collapse via demand weighting, and the canvas type scale is raised.
+- **Arena 3D performance:** live agent movement no longer rebuilds the scene graph (structural signature only, `ad627469`), handoff beams reuse one persistent line geometry (`cb5aeadb`), and sprites keep their shared geometry intact on dispose (`8f3ba2e6`).
+
+### Fixed
+
+- **Codebase view returned 500 on `/api/codebase/index-status` when no owner was supplied (`80e80781`), and reindex returned 400/500 for repo-keyed repos (`4886a5df`):** the dashboard index-status and reindex endpoints now accept the repo-only view and resolve `repoPath` server-side; explicit-owner calls are unchanged.
+- **Codebase page showed the empty state on request failure (`3d0a6e70`):** an API error now renders a retryable error state with a Try again action, while a genuine empty index keeps the empty state.
+- **Handoffs cards overflowed the 390px viewport (`281ba395`):** mobile grid tracks and the card content chain are constrained and long summary tokens wrap; the desktop table layout is unchanged.
+- **Overview workspace memory count contradicted the TopBar (`8777ad4f`):** repo-scoped stats now aggregate active rows across owners like the memories listing, matching the TopBar total; explicit-owner calls keep the strict owner+repo scope.
+- **Overview throughput cards had no scope label (`7aabbc33`):** the global Throughput panel and its mini cards are labelled Global, and the workspace Performance widget is labelled Workspace. The Performance period tabs also wrap inside the card on mobile (`3c072d5c`).
+- **Queue status copy implied a workspace scope over globally-sourced stats (`ddee0b2c`):** the summary now states it covers all workspaces, and the repo-scoped failed-jobs table is described separately.
+- **Task code was never visible on task cards (`2e564d86`):** the card header wraps and the code text is protected from shrinking at 1440px and 390px.
+- **Mobile Tasks Kanban stacked into a very long page (`b71f5fdb`):** a narrow-viewport status selector shows one column at a time under 720px; the desktop board is unchanged.
+- **Activity scroll and pagination did not work and order was reversed (`0dadddc2`):** the inner viewport is the single scroll container, entries render newest first, and older pages load at the bottom edge.
+- **3D Arena picking and overlays drifted from moving agents (`1fec8643`, `5f253048`, `8248ef48`, `af70c3ec`):** agent instances are built from live positions with refreshed bounds, selection ring and beams follow live coordinates, hidden meshes are skipped when picking, and aggregate LOD is re-applied after a scene rebuild.
+
 ## [0.53.2] — 2026-12-10
 
 ### Changed
