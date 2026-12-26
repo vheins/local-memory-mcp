@@ -7,6 +7,7 @@
 	import CodebaseExploreView from "./CodebaseExploreView.svelte";
 	import CodebaseInsightsView from "./CodebaseInsightsView.svelte";
 	import CodebaseEmptyState from "./CodebaseEmptyState.svelte";
+	import { ErrorState } from "./ui";
 	import { aggregateSymbolCounts } from "../lib/fileTreeUtils";
 
 	let { repo = "" }: { repo: string } = $props();
@@ -114,9 +115,10 @@
 				architectureData = null;
 				liveAnnounce = "No codebase index found";
 			}
-		} catch {
+		} catch (err) {
 			hasIndex = false;
 			architectureData = null;
+			error = err instanceof Error ? err.message : "Failed to load codebase index";
 			liveAnnounce = "Failed to load codebase index";
 		} finally {
 			loading = false;
@@ -204,14 +206,27 @@
 					<p>Search files and symbols, then review architecture, exports, and hotspots.</p>
 				</div>
 			</header>
-			<CodebaseEmptyState
-				{repo}
-				{hasIndex}
-				{loading}
-				{error}
-				onRetry={() => void loadCodebaseIndex()}
-				onStartIndexing={startIndexing}
-			/>
+			{#if error}
+				<div class="codebase-error-slot">
+					<ErrorState
+						title="Couldn't load codebase index"
+						description="The request failed. Nothing was changed — retrying is safe."
+					>
+						{#snippet action()}
+							<button class="btn btn-secondary btn-sm" onclick={() => void loadCodebaseIndex()}>Try again</button>
+						{/snippet}
+					</ErrorState>
+				</div>
+			{:else}
+				<CodebaseEmptyState
+					{repo}
+					{hasIndex}
+					{loading}
+					{error}
+					onRetry={() => void loadCodebaseIndex()}
+					onStartIndexing={startIndexing}
+				/>
+			{/if}
 		</div>
 	{:else}
 		<!-- ─── Indexed Content (Sidebar + Content) ─── -->
@@ -293,6 +308,11 @@
 	.codebase-page {
 		height: 100%;
 		min-height: 400px;
+	}
+
+	.codebase-error-slot {
+		padding: 24px;
+		min-width: 0;
 	}
 
 	/* ── Layout: sidebar + content ── */
