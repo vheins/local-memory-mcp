@@ -237,18 +237,20 @@ export function buildArenaThreeScene(input: ArenaBuildInput): ArenaThreeSceneHan
 		root.add(agentMesh);
 	}
 
-	// ── Claim links (subtle) ──────────────────────────────────────────────
-	const claimPoints: number[] = [];
+	// ── Claim links (subtle) — endpoints track live agent positions ────────
+	const claimLinks: Array<{ agentId: string; taskId: string }> = [];
 	for (const agent of visibleAgents) {
 		for (const tid of agent.claimedTaskIds) {
-			const task = scene.tasks.get(tid);
-			if (!task) continue;
-			claimPoints.push(agent.targetX - halfW, 10, agent.targetY - halfH, task.x - halfW, 10, task.y - halfH);
+			if (!scene.tasks.has(tid)) continue;
+			claimLinks.push({ agentId: agent.id, taskId: tid });
 		}
 	}
-	if (claimPoints.length > 0) {
+	let claimAttr: THREE.Float32BufferAttribute | null = null;
+	if (claimLinks.length > 0) {
+		const positions = new Float32Array(claimLinks.length * 6);
 		const geom = new THREE.BufferGeometry();
-		geom.setAttribute("position", new THREE.Float32BufferAttribute(claimPoints, 3));
+		claimAttr = new THREE.Float32BufferAttribute(positions, 3);
+		geom.setAttribute("position", claimAttr);
 		const lines = new THREE.LineSegments(
 			geom,
 			new THREE.LineBasicMaterial({
@@ -261,6 +263,26 @@ export function buildArenaThreeScene(input: ArenaBuildInput): ArenaThreeSceneHan
 		root.add(lines);
 	}
 
+	/** Re-write claim-link endpoints from live agent positions (same as 2D). */
+	const syncClaimLinks = (sceneData: ArenaScene): void => {
+		if (!claimAttr) return;
+		const arr = claimAttr.array as Float32Array;
+		claimLinks.forEach(({ agentId, taskId }, i) => {
+			const agent = sceneData.agents.get(agentId);
+			const task = sceneData.tasks.get(taskId);
+			if (!agent || !task) return;
+			const o = i * 6;
+			arr[o] = agent.x - halfW;
+			arr[o + 1] = 10;
+			arr[o + 2] = agent.y - halfH;
+			arr[o + 3] = task.x - halfW;
+			arr[o + 4] = 10;
+			arr[o + 5] = task.y - halfH;
+		});
+		claimAttr.needsUpdate = true;
+	};
+	syncClaimLinks(scene);
+
 	// ── Handoff beams (only hovered/selected/recent) ──────────────────────
 	const handoffGroup = new THREE.Group();
 	handoffGroup.name = "handoff-beams";
@@ -271,6 +293,7 @@ export function buildArenaThreeScene(input: ArenaBuildInput): ArenaThreeSceneHan
 		new THREE.RingGeometry(16, 21, 28),
 		new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.9, side: THREE.DoubleSide })
 	);
+	ring.name = "selection-ring";
 	ring.rotation.x = -Math.PI / 2;
 	ring.position.y = 2;
 	ring.visible = false;
@@ -283,7 +306,7 @@ export function buildArenaThreeScene(input: ArenaBuildInput): ArenaThreeSceneHan
 	const findEntityPosition = (sceneData: ArenaScene, id: string | null): { x: number; y: number } | null => {
 		if (!id) return null;
 		const agent: VisualAgent | undefined = sceneData.agents.get(id);
-		if (agent) return { x: agent.targetX, y: agent.targetY };
+		if (agent) return { x: agent.x, y: agent.y };
 		const task: VisualTask | undefined = sceneData.tasks.get(id);
 		if (task) return { x: task.x, y: task.y };
 		return null;
@@ -295,6 +318,7 @@ export function buildArenaThreeScene(input: ArenaBuildInput): ArenaThreeSceneHan
 		taskIds,
 		agentIds,
 		syncAgents(sceneData) {
+			syncClaimLinks(sceneData);
 			if (!agentMesh) return;
 			const dummy = new THREE.Object3D();
 			agentIds.forEach((id, i) => {
@@ -336,8 +360,8 @@ export function buildArenaThreeScene(input: ArenaBuildInput): ArenaThreeSceneHan
 				if (h.toAgentId) {
 					const to = sceneData.agents.get(h.toAgentId);
 					if (!to) continue;
-					toX = to.targetX;
-					toY = to.targetY;
+					toX = to.x;
+					toY = to.y;
 				} else if (h.taskId) {
 					const t = sceneData.tasks.get(h.taskId);
 					if (!t) continue;
@@ -346,7 +370,7 @@ export function buildArenaThreeScene(input: ArenaBuildInput): ArenaThreeSceneHan
 				} else continue;
 				const seen = firstSeen.get(h.id) ?? 0;
 				if (!shouldShowHandoff(h, refs, seen, now)) continue;
-				points.push(from.targetX - halfW, 14, from.targetY - halfH, toX - halfW, 14, toY - halfH);
+				points.push(from.x - halfW, 14, from.y - halfH, toX - halfW, 14, toY - halfH);
 			}
 			if (points.length === 0) return;
 			const geom = new THREE.BufferGeometry();
@@ -359,6 +383,7 @@ export function buildArenaThreeScene(input: ArenaBuildInput): ArenaThreeSceneHan
 					opacity: reducedTransparency ? 0.8 : 0.55
 				})
 			);
+			lines.name = "handoff-beam";
 			handoffGroup.add(lines);
 		},
 		setAggregateLod(aggregate) {

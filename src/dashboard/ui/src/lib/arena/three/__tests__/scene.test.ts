@@ -61,6 +61,22 @@ function makeAgent(id: string, overrides: Partial<VisualAgent> = {}): VisualAgen
 	} as unknown as VisualAgent;
 }
 
+function makeTask(id: string, overrides: Partial<VisualTask> = {}): VisualTask {
+	return {
+		id,
+		title: "Task title",
+		repo: "owner/repo",
+		taskCode: "T-1",
+		status: "in_progress",
+		priorityLevel: "p1",
+		x: 400,
+		y: 200,
+		progress: 0,
+		retryCount: 0,
+		...overrides
+	} as unknown as VisualTask;
+}
+
 function makeScene(agents: VisualAgent[], tasks: VisualTask[], handoffs: ArenaScene["handoffs"] = []): ArenaScene {
 	return {
 		agents: new Map(agents.map((a) => [a.id, a])),
@@ -125,6 +141,48 @@ describe("ArenaThreeScene", () => {
 		expect(moved.z).toBeCloseTo(700 - H / 2, 5);
 		expect(agents.boundingSphere!.center.distanceTo(before.center)).toBeGreaterThan(1);
 		expect(agents.boundingSphere!.containsPoint(moved)).toBe(true);
+
+		handle.dispose();
+	});
+
+	it("anchors selection ring, claim links and handoff beams to live agent positions (FIXR-003)", () => {
+		const scene = makeScene(
+			[makeAgent("a1", { x: 120, y: 140, targetX: 400, targetY: 300, claimedTaskIds: ["t1"] })],
+			[makeTask("t1", { x: 500, y: 260 })],
+			[{ id: "h1", fromAgentId: "a1", toAgentId: "a1", taskId: "t1" }] as unknown as ArenaScene["handoffs"]
+		);
+		const handle = build(scene);
+		const ring = findByName<THREE.Mesh>(handle.root, "selection-ring")!;
+		const links = findByName<THREE.LineSegments>(handle.root, "claim-links")!;
+		const linkAttr = links.geometry.getAttribute("position") as THREE.BufferAttribute;
+
+		// Ring at the live spawn position, not the target.
+		handle.updateSelectionRing(scene, null, "a1");
+		expect(ring.visible).toBe(true);
+		expect(ring.position.x).toBeCloseTo(120 - W / 2, 5);
+		expect(ring.position.z).toBeCloseTo(140 - H / 2, 5);
+
+		// Claim link endpoint starts at live x/y.
+		expect(linkAttr.getX(0)).toBeCloseTo(120 - W / 2, 5);
+		expect(linkAttr.getZ(0)).toBeCloseTo(140 - H / 2, 5);
+
+		// Move the agent; syncAgents updates the link, ring follows live position.
+		scene.agents.get("a1")!.x = 700;
+		scene.agents.get("a1")!.y = 520;
+		handle.syncAgents(scene);
+		expect(linkAttr.getX(0)).toBeCloseTo(700 - W / 2, 5);
+		expect(linkAttr.getZ(0)).toBeCloseTo(520 - H / 2, 5);
+		handle.updateSelectionRing(scene, null, "a1");
+		expect(ring.position.x).toBeCloseTo(700 - W / 2, 5);
+		expect(ring.position.z).toBeCloseTo(520 - H / 2, 5);
+
+		// Handoff beam uses the live position too.
+		const firstSeen = new Map<string, number>([["h1", 1000]]);
+		handle.updateHandoffs(scene, { hoveredId: "a1", selectedId: null }, firstSeen, 1000, EMPTY_FILTER);
+		const beam = findByName<THREE.LineSegments>(handle.root, "handoff-beam")!;
+		const beamAttr = beam.geometry.getAttribute("position") as THREE.BufferAttribute;
+		expect(beamAttr.getX(0)).toBeCloseTo(700 - W / 2, 5);
+		expect(beamAttr.getZ(0)).toBeCloseTo(520 - H / 2, 5);
 
 		handle.dispose();
 	});
