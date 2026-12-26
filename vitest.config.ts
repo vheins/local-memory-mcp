@@ -1,11 +1,20 @@
 import { defineConfig } from "vitest/config";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
 	plugins: [svelte()],
 	resolve: {
 		// Ensure Svelte resolves to its client entry (mount, etc.) instead of server entry
-		conditions: ["browser"]
+		conditions: ["browser"],
+		// Mirror src/dashboard/ui/vitest.config.ts so dashboard UI tests resolve
+		// `$lib/...` imports under the root test run (CI `npm run test`).
+		alias: {
+			$lib: path.resolve(__dirname, "./src/dashboard/ui/src/lib")
+		}
 	},
 	test: {
 		// Use forks pool for better-sqlite3 compatibility with ESM
