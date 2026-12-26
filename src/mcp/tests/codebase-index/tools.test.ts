@@ -78,6 +78,16 @@ describe("IndexRepoSchema", () => {
 			IndexRepoSchema.parse({ owner: "vheins", json: true, repo: "test", repoPath: "/tmp", force: "yes" })
 		).toThrow();
 	});
+
+	it("accepts a missing owner (dashboard repo-keyed view, ADR-008)", () => {
+		const result = IndexRepoSchema.parse({ repo: "test-repo", repoPath: "/tmp" });
+		expect(result.repo).toBe("test-repo");
+		expect(result.owner).toBeUndefined();
+	});
+
+	it("still rejects an explicit empty owner", () => {
+		expect(() => IndexRepoSchema.parse({ owner: "", repo: "test-repo", repoPath: "/tmp" })).toThrow();
+	});
 });
 
 describe("IndexStatusSchema", () => {

@@ -258,6 +258,20 @@ describe("CodebaseService read delegation", () => {
 		);
 	});
 
+	it("startIndex resolves repoPath server-side when omitted and delegates without owner (ownerless repo)", async () => {
+		vi.stubEnv("CODEBASE_REPOS_DIR", reposDir);
+		vi.spyOn(process, "cwd").mockReturnValue(tmpRoot);
+		vi.mocked(mocks.handleCodebaseIndexRepository).mockResolvedValue({ structuredContent: { indexed: 5 } });
+
+		await CodebaseService.startIndex("app");
+
+		expect(mocks.handleCodebaseIndexRepository).toHaveBeenCalledWith(
+			{ repo: "app", repoPath: path.join(reposDir, "app") },
+			mocks.db,
+			expect.any(Object)
+		);
+	});
+
 	it("startIndex throws 400 MISSING_REPO_PATH when the repo cannot be resolved", async () => {
 		vi.stubEnv("CODEBASE_REPOS_DIR", path.join(tmpRoot, "empty"));
 

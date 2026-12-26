@@ -238,7 +238,7 @@ export const CodebaseService = {
 
 	async startIndex(
 		repo: string,
-		repoPath: string,
+		repoPath?: string,
 		force?: boolean,
 		includeGlobs?: string[],
 		excludeGlobs?: string[]

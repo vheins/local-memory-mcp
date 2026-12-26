@@ -211,7 +211,7 @@ describe("Codebase routes", () => {
 			await expectCodebaseError(`${baseUrl}/api/codebase/index`, "MISSING_REPO", POST_JSON);
 		});
 
-		it("POST /api/codebase/index without repoPath returns 400 MISSING_REPO_PATH", async () => {
+		it("POST /api/codebase/index without repoPath returns 400 MISSING_REPO_PATH when unresolvable", async () => {
 			await expectCodebaseError(
 				`${baseUrl}/api/codebase/index`,
 				"MISSING_REPO_PATH",

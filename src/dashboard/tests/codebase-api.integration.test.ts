@@ -9,6 +9,7 @@
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
+import path from "node:path";
 import { createTempDir, createTempTsFile, startCodebaseServer } from "./codebase-api.shared";
 
 describe("Codebase API: index, metadata & search", () => {
@@ -359,7 +360,7 @@ describe("Codebase API: index, metadata & search", () => {
 			expect(body.code).toBe("MISSING_REPO");
 		});
 
-		it("returns 400 when repoPath is missing", async () => {
+		it("returns 400 MISSING_REPO_PATH when repoPath is omitted and the repo cannot be resolved", async () => {
 			const res = await fetch(`${baseUrl}/api/codebase/index`, {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
@@ -390,6 +391,37 @@ describe("Codebase API: index, metadata & search", () => {
 			expect(body.success).toBe(true);
 			expect(body.totalFiles).toBe(1);
 			expect(body.totalSymbols).toBeGreaterThanOrEqual(1);
+		});
+
+		it("resolves repoPath server-side and indexes an ownerless repo when only repo is sent (VISUAL-FIXR-008)", async () => {
+			const repoDir = path.join(tmpDir, "ownerless-index-test");
+			createTempTsFile(
+				repoDir,
+				"src/index.ts",
+				`export function hello(): string {
+  return "world";
+}
+`
+			);
+			// Non-git CWD → injectOwner cannot infer an owner, and the directory
+			// is resolved via CODEBASE_REPOS_DIR (the same helper autoIndex uses).
+			const cwdSpy = vi.spyOn(process, "cwd").mockReturnValue(createTempDir());
+			vi.stubEnv("CODEBASE_REPOS_DIR", tmpDir);
+			try {
+				const res = await fetch(`${baseUrl}/api/codebase/index`, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ repo: "ownerless-index-test" })
+				});
+				expect(res.status).toBe(200);
+				const body = (await res.json()) as Record<string, any>;
+				expect(body.success).toBe(true);
+				expect(body.totalFiles).toBe(1);
+				expect(body.totalSymbols).toBeGreaterThanOrEqual(1);
+			} finally {
+				vi.unstubAllEnvs();
+				cwdSpy.mockRestore();
+			}
 		});
 	});
 

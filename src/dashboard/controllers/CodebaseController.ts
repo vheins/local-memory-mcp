@@ -249,6 +249,8 @@ export class CodebaseController {
 
 	// POST /api/codebase/index
 	// Body: { repo, repoPath?, force?, includeGlobs?, excludeGlobs? }
+	// `repoPath` is optional — CodebaseService resolves it server-side via
+	// resolveRepoPath (same as auto-index and file content).
 	static async startIndex(req: express.Request, res: express.Response) {
 		await handleController(
 			req,
@@ -258,7 +260,6 @@ export class CodebaseController {
 				const reqRepoPath = (req.body.repoPath as string)?.trim();
 
 				if (!repo) throw new HttpError(400, "repo is required in body", "MISSING_REPO");
-				if (!reqRepoPath) throw new HttpError(400, "repoPath is required in body", "MISSING_REPO_PATH");
 
 				const result = await CodebaseService.startIndex(
 					repo,
