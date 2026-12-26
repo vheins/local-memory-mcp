@@ -285,18 +285,23 @@
 	@media (max-width: 720px) {
 		.handoff-cards {
 			display: grid;
+			grid-template-columns: minmax(0, 1fr);
 			gap: var(--space-3);
+			min-width: 0;
 		}
 		.handoff-card {
 			display: grid;
+			grid-template-columns: minmax(0, 1fr);
 			gap: 8px;
 			padding: var(--space-4);
 			border: 1px solid var(--color-border);
 			border-radius: var(--radius-lg);
 			background: var(--color-surface);
+			min-width: 0;
 		}
 		.card-main {
 			display: grid;
+			grid-template-columns: minmax(0, 1fr);
 			gap: 12px;
 			padding: 0;
 			border: 0;
@@ -304,16 +309,23 @@
 			color: inherit;
 			text-align: left;
 			cursor: pointer;
+			min-width: 0;
 		}
 		.card-heading {
 			display: flex;
 			align-items: flex-start;
 			justify-content: space-between;
 			gap: 12px;
+			min-width: 0;
 		}
 		.card-heading strong {
 			font-size: 0.92rem;
 			line-height: 1.4;
+			min-width: 0;
+			overflow-wrap: anywhere;
+		}
+		.card-heading .status-pill {
+			flex-shrink: 0;
 		}
 		.route-line,
 		.card-meta {
