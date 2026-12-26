@@ -145,7 +145,9 @@
 		</div>
 
 		<div class="glass card panel-card">
-			<h2 class="subheading">Throughput</h2>
+			<h2 class="subheading">
+				Throughput <span class="subheading-scope">Global · all workspaces</span>
+			</h2>
 			<div class="mini-grid">
 				{#each $throughputCards as card (card.label)}
 					<div class="mini-card">
@@ -154,6 +156,7 @@
 						</div>
 						<div class="mini-value {card.cls}">{card.value}</div>
 						<div class="mini-label">{card.label}</div>
+						<div class="mini-scope">Global</div>
 					</div>
 				{/each}
 			</div>
@@ -321,6 +324,14 @@
 		letter-spacing: 0.06em;
 		margin-bottom: 10px;
 	}
+	.subheading-scope {
+		margin-left: 6px;
+		font-size: 0.62rem;
+		font-weight: 600;
+		text-transform: none;
+		letter-spacing: 0.02em;
+		color: var(--color-text-muted);
+	}
 	.mini-grid {
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -349,6 +360,14 @@
 		text-transform: uppercase;
 		letter-spacing: 0.06em;
 		margin-top: 4px;
+	}
+	.mini-scope {
+		font-size: 0.58rem;
+		color: var(--color-text-muted);
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		margin-top: 2px;
 	}
 	.repo-table {
 		display: flex;

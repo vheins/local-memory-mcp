@@ -53,6 +53,17 @@ describe("TimeStatsWidget", () => {
 		unmount(component);
 	});
 
+	it("labels the throughput widget as workspace-scoped", () => {
+		const target = document.createElement("div");
+		const component = mount(TimeStatsWidget, { target });
+
+		expect(target.textContent).toContain("Execution throughput · Workspace");
+		const scopes = Array.from(target.querySelectorAll(".metric-scope")).map((el) => el.textContent?.trim());
+		expect(scopes).toEqual(["Workspace", "Workspace", "Workspace", "Workspace"]);
+
+		unmount(component);
+	});
+
 	it("updates aria-selected and roving tabindex on tab click", () => {
 		const target = document.createElement("div");
 		const component = mount(TimeStatsWidget, { target });

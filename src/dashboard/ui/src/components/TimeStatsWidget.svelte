@@ -135,7 +135,7 @@
 			>
 				Performance
 			</div>
-			<div style="font-size:0.75rem;color:var(--color-text-muted);">Execution throughput</div>
+			<div style="font-size:0.75rem;color:var(--color-text-muted);">Execution throughput · Workspace</div>
 		</div>
 		<div
 			class="flex gap-1"
@@ -172,6 +172,7 @@
 			<div style="font-size:1.5rem;font-weight:900;color:var(--color-text);line-height:1;letter-spacing:-0.03em;">
 				{$periodData?.completed ?? "—"}
 			</div>
+			<div class="metric-scope">Workspace</div>
 		</div>
 		<div
 			style="background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.1);border-radius:12px;padding:12px;"
@@ -184,6 +185,7 @@
 			<div style="font-size:1.5rem;font-weight:900;color:var(--color-text);line-height:1;letter-spacing:-0.03em;">
 				{$periodData?.added ?? "—"}
 			</div>
+			<div class="metric-scope">Workspace</div>
 		</div>
 		<div
 			style="background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.1);border-radius:12px;padding:12px;"
@@ -196,6 +198,7 @@
 			<div style="font-size:1.5rem;font-weight:900;color:var(--color-text);line-height:1;letter-spacing:-0.03em;">
 				{$periodData?.tokens ? formatTokens($periodData.tokens) : "—"}
 			</div>
+			<div class="metric-scope">Workspace</div>
 		</div>
 		<div
 			style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.1);border-radius:12px;padding:12px;"
@@ -208,6 +211,7 @@
 			<div style="font-size:1.5rem;font-weight:900;color:var(--color-text);line-height:1;letter-spacing:-0.03em;">
 				{$periodData?.avgDuration ? formatDuration($periodData.avgDuration) : "—"}
 			</div>
+			<div class="metric-scope">Workspace</div>
 		</div>
 	</div>
 
@@ -256,6 +260,15 @@
 		justify-content: center;
 		color: var(--color-text-muted);
 		font-size: 0.75rem;
+	}
+
+	.metric-scope {
+		margin-top: 4px;
+		font-size: 0.58rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--color-text-muted);
 	}
 
 	@media (max-width: 640px) {
