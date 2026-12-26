@@ -128,8 +128,8 @@
 
 <div class="glass card animate-fade-in">
 	<!-- Header + period tabs -->
-	<div class="flex items-center justify-between mb-4">
-		<div>
+	<div class="perf-header flex items-center justify-between mb-4">
+		<div class="perf-heading">
 			<div
 				style="font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--color-primary);"
 			>
@@ -138,7 +138,7 @@
 			<div style="font-size:0.75rem;color:var(--color-text-muted);">Execution throughput · Workspace</div>
 		</div>
 		<div
-			class="flex gap-1"
+			class="perf-tabs flex gap-1"
 			role="tablist"
 			aria-label="Time performance periods"
 			style="background:rgba(241,245,249,0.5);padding:3px;border-radius:10px;"
@@ -269,6 +269,18 @@
 		text-transform: uppercase;
 		letter-spacing: 0.05em;
 		color: var(--color-text-muted);
+	}
+
+	/* Header row: allow the period tab strip to drop below the title and stay
+	   inside the card when the row is narrower than title + tabs (≤640px). */
+	.perf-header {
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+
+	.perf-tabs {
+		max-width: 100%;
+		flex-wrap: wrap;
 	}
 
 	@media (max-width: 640px) {
