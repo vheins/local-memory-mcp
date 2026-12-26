@@ -2,6 +2,7 @@ import type { RenderCtx, LODLevel } from "./utils";
 import { LOD_SIMPLIFIED } from "./utils";
 import type { ArenaScene } from "../arenaTypes";
 import type { Point, WorkflowEdge } from "../arena-layout/types";
+import { shouldShowHandoff } from "../handoffVisibility";
 
 // ── Claim links (dashed lines from agents to their claimed tasks) ─────────
 export function drawClaimLinks(
@@ -61,6 +62,10 @@ export function drawHandoffBeams(
 		const from = scene.agents.get(h.fromAgentId);
 		if (!from) continue;
 		if (hasFilter && !matchesAgentFilter(from.id)) continue;
+		// Legibility gate: beams only for the hovered/selected entity or a
+		// recently active handoff — never a web of lines across the canvas.
+		const firstSeen = rc.handoffFirstSeen?.get(h.id) ?? 0;
+		if (!shouldShowHandoff(h, { hoveredId: rc.hoveredId, selectedId: rc.selectedId ?? null }, firstSeen, ts)) continue;
 		let toX: number, toY: number;
 		if (h.toAgentId) {
 			const to = scene.agents.get(h.toAgentId);

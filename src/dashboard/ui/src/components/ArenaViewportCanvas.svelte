@@ -1,9 +1,12 @@
 <script lang="ts">
 	import { onMount, onDestroy } from "svelte";
 	import { ArenaRenderer } from "../lib/arena/arenaRenderer";
+	import type { ArenaRendererLike } from "../lib/arena/arenaRendererContract";
 	import type { ArenaScene, ArenaLayoutConfig } from "../lib/arena/arenaTypes";
 	import { getArenaLayoutManager } from "../lib/arena/arena-layout/ArenaLayoutManager";
 	import { aggregateZoneCounts, placeTasksInZones, sectionsToZones } from "../lib/arena/arenaTransform-layout";
+	import { arenaStageHeight } from "../lib/arena/stageSize";
+	import { supportsWebGL2 } from "../lib/arena/three/webglSupport";
 
 	let {
 		scene = null,
@@ -25,14 +28,16 @@
 		zoom?: number;
 		panX?: number;
 		panY?: number;
-		onrenderer?: (r: ArenaRenderer) => void;
+		onrenderer?: (r: ArenaRendererLike) => void;
 		onlayout?: (l: ArenaLayoutConfig) => void;
 		oncanvas?: (c: HTMLCanvasElement) => void;
 	} = $props();
 
 	let canvas: HTMLCanvasElement;
 	let wrapEl: HTMLDivElement;
-	let renderer: ArenaRenderer | null = null;
+	let renderer: ArenaRendererLike | null = null;
+	/** "three" when WebGL2 is available (lazy chunk), "2d" when falling back. */
+	let backend: "three" | "2d" = $state("2d");
 	let layout: ArenaLayoutConfig | null = null;
 	/** Last measured wrapEl size key — re-inits are idempotent so the
 	 * ResizeObserver cannot feedback-loop (canvas attr changes alter the
@@ -40,6 +45,10 @@
 	 * Also avoids the transient "ResizeObserver loop completed with
 	 * undelivered notifications" console error on mount. */
 	let lastInitKey = "";
+	let destroyed = false;
+	/** Guards the async dynamic import so a late resolve cannot mount a
+	 * renderer after the component was destroyed or re-initialised. */
+	let initGeneration = 0;
 
 	/**
 	 * Re-place task workstations after a resize: the shared layout manager has
@@ -67,40 +76,44 @@
 		}
 	}
 
-	function initCanvas(): void {
-		if (!canvas || !wrapEl) return;
+	/** Canvas height for the arena stage — shared with AgentArena bootstrap. */
+	function stageHeight(): number {
+		return arenaStageHeight(window.innerHeight);
+	}
+
+	/**
+	 * Mount the renderer for the measured size. WebGL2 → lazy-loaded Three.js
+	 * chunk; any WebGL failure falls back to the legacy Canvas 2D renderer.
+	 */
+	async function initCanvas(): Promise<void> {
+		if (!canvas || !wrapEl || destroyed) return;
 		const w = wrapEl.clientWidth || 960;
-		const h = Math.max(520, Math.min(window.innerHeight - 220, 800));
-		// Backing store is sized in DEVICE pixels, the element in CSS pixels.
-		// Previously both were CSS pixels, so on any HiDPI display (dpr 2 or 3)
-		// the browser upscaled a 1x bitmap to the physical panel — every drawn
-		// pixel doubled, which is the entire source of the "blocky" look. The
-		// ratio is capped at 3 so a dpr-4 device can't allocate a 4x buffer.
+		const h = stageHeight();
 		const dpr = Math.min(window.devicePixelRatio || 1, 3);
 		const key = `${w}x${h}@${dpr}`;
 		if (key === lastInitKey) return;
 		lastInitKey = key;
+
+		const generation = ++initGeneration;
+		// Backing store sized in DEVICE pixels for the 2D path; the WebGL
+		// renderer sizes its own buffer (DPR capped at 2) via setSize.
 		canvas.width = Math.round(w * dpr);
 		canvas.height = Math.round(h * dpr);
 		canvas.style.width = `${w}px`;
 		canvas.style.height = `${h}px`;
-		// The shared ArenaLayoutManager (module singleton) is the single source
-		// of truth for geometry — the scene transform (buildArenaScene) and the
-		// renderer both consume this same instance, so baked task positions and
-		// drawn rooms always match. The measured size overrides the 960px
-		// fallback default from AgentArena.
+
 		const manager = getArenaLayoutManager();
 		manager.setDimensions(w, h);
 		layout = { canvasWidth: w, canvasHeight: h, layoutManager: manager };
 		onlayout?.(layout);
 		oncanvas?.(canvas);
 
-		// Positions baked at an older size are re-placed at the new dims so
-		// workstations stay aligned with their rooms until the next poll.
 		if (scene) reBakePositions(scene);
 
 		if (!renderer) {
-			renderer = new ArenaRenderer(canvas);
+			const created = await createRenderer(generation);
+			if (!created || generation !== initGeneration || destroyed) return;
+			renderer = created;
 			renderer.setViewport(zoom, panX, panY);
 			renderer.setReducedMotion(reducedMotion);
 			renderer.setReducedTransparency(reducedTransparency);
@@ -110,29 +123,63 @@
 		if (scene && layout) renderer.update(scene, layout, isDark);
 	}
 
+	async function createRenderer(generation: number): Promise<ArenaRendererLike | null> {
+		if (supportsWebGL2()) {
+			try {
+				const mod = await import("../lib/arena/three/index");
+				if (generation !== initGeneration || destroyed) return null;
+				backend = "three";
+				return mod.createArenaThreeRenderer(canvas);
+			} catch (err) {
+				// WebGL context creation or chunk load failed — fall back to 2D.
+				console.warn("[Arena] WebGL renderer unavailable, using 2D fallback:", err);
+			}
+		}
+		if (generation !== initGeneration || destroyed) return null;
+		backend = "2d";
+		return new ArenaRenderer(canvas);
+	}
+
 	onMount(() => {
 		const tid = setTimeout(() => {
-			initCanvas();
+			void initCanvas();
 		}, 60);
-		const ro = new ResizeObserver(() => initCanvas());
-		ro.observe(wrapEl);
+		let ro: ResizeObserver | null = null;
+		if (typeof ResizeObserver !== "undefined") {
+			ro = new ResizeObserver(() => {
+				void initCanvas();
+			});
+			ro.observe(wrapEl);
+		}
 		return () => {
 			clearTimeout(tid);
-			ro.disconnect();
+			ro?.disconnect();
 		};
 	});
 
 	onDestroy(() => {
+		destroyed = true;
+		initGeneration++;
+		renderer?.dispose?.();
 		renderer?.stop();
 	});
 </script>
 
-<div class="arena-wrap" bind:this={wrapEl}>
-	<canvas bind:this={canvas} class="arena-canvas"></canvas>
+<div class="arena-canvas-wrap" bind:this={wrapEl} data-backend={backend}>
+	<!-- Keyboard-reachable application surface (P1-5): the interaction layer
+	     routes arrows/1-5/r/e/Space assuming canvas focus. -->
+	<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
+	<canvas
+		bind:this={canvas}
+		class="arena-canvas"
+		tabindex="0"
+		role="application"
+		aria-label="Agent Arena world — arrow keys navigate entities, 1 to 5 focus rooms, r resets view, e toggles timeline"
+	></canvas>
 </div>
 
 <style>
-	.arena-wrap {
+	.arena-canvas-wrap {
 		position: relative;
 		width: 100%;
 		background: var(--color-bg);

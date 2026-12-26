@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from "svelte";
 	import { derived } from "svelte/store";
-	import { ArenaRenderer } from "../lib/arena/arenaRenderer";
+	import type { ArenaRendererLike } from "../lib/arena/arenaRendererContract";
 	import type { ArenaScene, ArenaLayoutConfig } from "../lib/arena/arenaTypes";
 	import { arenaStateManager } from "../lib/arena/arenaStateManager";
 	import Icon from "../lib/Icon.svelte";
@@ -30,7 +30,7 @@
 	} = $props();
 
 	// ── Shared state ────────────────────────────────────────────────────────
-	let renderer: ArenaRenderer | null = $state(null);
+	let renderer: ArenaRendererLike | null = $state(null);
 	let layout: ArenaLayoutConfig | null = $state(null);
 	let arenaCanvas: HTMLCanvasElement | null = $state(null);
 	let hoverEntityType: "agent" | "task" | "repository" | null = $state(null);
@@ -57,6 +57,13 @@
 		if (renderer) renderer.setReducedTransparency(reducedTransparency);
 	});
 
+	// ── Push selection to renderer (handoff-beam gating + selection ring) ──
+	let currentSelectedId = $derived($uiStore.selectedEntityId);
+	let currentSelectedType = $derived($uiStore.selectedEntityType);
+	$effect(() => {
+		if (renderer) renderer.setSelected(currentSelectedId, currentSelectedType);
+	});
+
 	// ── Push filter to renderer ────────────────────────────────────────────
 	const filterUnsub = arenaStateManager.getStore().subscribe(($state) => {
 		if (renderer) renderer.setFilter($state.ui.activeFilter);
@@ -77,10 +84,11 @@
 	}
 	function resetView(): void {
 		arenaStateManager.resetView();
+		renderer?.resetCamera?.();
 	}
 
 	// ── Interaction callbacks ──────────────────────────────────────────────
-	function onRendererReady(r: ArenaRenderer): void {
+	function onRendererReady(r: ArenaRendererLike): void {
 		renderer = r;
 	}
 	function onLayoutReady(l: ArenaLayoutConfig): void {
@@ -98,52 +106,72 @@
 </script>
 
 <div class="arena-wrap">
-	<ArenaViewportCanvas
-		{scene}
-		{loading}
-		{isDark}
-		{reducedMotion}
-		{reducedTransparency}
-		zoom={currentZoom}
-		panX={currentPanX}
-		panY={currentPanY}
-		onrenderer={onRendererReady}
-		onlayout={onLayoutReady}
-		oncanvas={onCanvasReady}
-	/>
-
-	{#if arenaCanvas}
-		<ArenaViewportInteraction
-			{renderer}
+	<div class="arena-stage">
+		<ArenaViewportCanvas
 			{scene}
-			canvas={arenaCanvas}
+			{loading}
+			{isDark}
+			{reducedMotion}
+			{reducedTransparency}
 			zoom={currentZoom}
 			panX={currentPanX}
 			panY={currentPanY}
-			onhover={onHover}
+			onrenderer={onRendererReady}
+			onlayout={onLayoutReady}
+			oncanvas={onCanvasReady}
 		/>
-	{/if}
 
-	<HoverTooltip entityType={hoverEntityType} entityId={hoverEntityId} position={tooltipPos} />
+		{#if arenaCanvas}
+			<ArenaViewportInteraction
+				{renderer}
+				{scene}
+				canvas={arenaCanvas}
+				zoom={currentZoom}
+				panX={currentPanX}
+				panY={currentPanY}
+				onhover={onHover}
+			/>
+		{/if}
 
-	<!-- Empty: no active agents -->
-	{#if scene && scene.agents.size === 0 && !loading}
-		<div class="arena-empty">
-			<Icon name="users" size={30} strokeWidth={1.2} />
-			<div style="font-weight:700;font-size:0.9rem">No active agents</div>
-			<div class="arena-empty-sub">Agents appear here when they claim tasks across your repositories</div>
-		</div>
-	{/if}
+		<HoverTooltip entityType={hoverEntityType} entityId={hoverEntityId} position={tooltipPos} />
 
-	<ArenaMinimap {renderer} {layout} {scene} {isDark} {currentZoom} />
-	<ArenaViewportControls {zoomPercent} onzoomIn={zoomIn} onzoomOut={zoomOut} onresetView={resetView} />
+		<!-- Empty: no active agents -->
+		{#if scene && scene.agents.size === 0 && !loading}
+			<div class="arena-empty">
+				<Icon name="users" size={30} strokeWidth={1.2} />
+				<div style="font-weight:700;font-size:0.9rem">No active agents</div>
+				<div class="arena-empty-sub">Agents appear here when they claim tasks across your repositories</div>
+			</div>
+		{/if}
+	</div>
+
+	<!-- DOM chrome below the stage: never overlays rooms at any viewport size -->
+	<div class="arena-chrome" aria-label="Arena view controls">
+		<ArenaViewportControls {zoomPercent} onzoomIn={zoomIn} onzoomOut={zoomOut} onresetView={resetView} />
+		<ArenaMinimap {renderer} {layout} {scene} {isDark} {currentZoom} />
+	</div>
 </div>
 
 <style>
 	.arena-wrap {
 		position: relative;
 		width: 100%;
+		display: flex;
+		flex-direction: column;
 		background: var(--color-bg);
+	}
+	.arena-stage {
+		position: relative;
+		width: 100%;
+	}
+	.arena-chrome {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 8px 12px;
+		border-top: 1px solid var(--color-border);
+		background: var(--color-surface, var(--color-bg));
 	}
 	:global(.arena-canvas:focus-visible) {
 		outline: 3px solid var(--color-primary);
@@ -176,5 +204,11 @@
 		opacity: 0.6;
 		text-align: center;
 		max-width: 280px;
+	}
+	@media (max-width: 640px) {
+		.arena-chrome {
+			flex-wrap: wrap;
+			justify-content: center;
+		}
 	}
 </style>

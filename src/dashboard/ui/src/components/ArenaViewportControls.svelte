@@ -19,15 +19,12 @@
 </div>
 
 <style>
+	/* Flow layout: rendered in the arena DOM chrome row, never over rooms. */
 	.zoom-controls {
-		position: absolute;
-		bottom: 12px;
-		right: 12px;
 		display: flex;
-		flex-direction: column;
+		flex-direction: row;
 		align-items: center;
-		gap: 2px;
-		z-index: 15;
+		gap: 4px;
 		user-select: none;
 	}
 	.zoom-btn {

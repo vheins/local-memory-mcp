@@ -4,6 +4,7 @@
 	import { theme } from "../lib/stores";
 	import { createArenaHandler } from "../lib/composables/useAgentArena";
 	import { arenaStateManager } from "../lib/arena/arenaStateManager";
+	import { arenaStageHeight } from "../lib/arena/stageSize";
 	import RepositoryCluster from "./RepositoryCluster.svelte";
 	import EventTimeline from "./EventTimeline.svelte";
 	import FilterBar from "./FilterBar.svelte";
@@ -86,7 +87,7 @@
 	onMount(() => {
 		const tid = setTimeout(() => {
 			const w = 960;
-			const h = Math.max(520, Math.min(window.innerHeight - 220, 800));
+			const h = arenaStageHeight(window.innerHeight);
 			arena.start({ canvasWidth: w, canvasHeight: h });
 		}, ARENA_INIT_DELAY_MS);
 
@@ -105,7 +106,12 @@
 	<div class="sr-only" aria-live="polite" aria-atomic="true">{liveRegionText}</div>
 
 	<!-- Header -->
-	<ArenaHeader loading={$arena.loading} scene={$arena.scene} error={$arena.error} repoCount={$arena.repoCount} />
+	<ArenaHeader
+		loading={$arena.loading}
+		scene={$arena.scene}
+		error={$arena.error}
+		repoCount={$arena.scene ? $arena.scene.repositories.size : $arena.repoCount}
+	/>
 
 	<!-- Filter bar -->
 	<FilterBar />
@@ -125,6 +131,7 @@
 
 	<RepositoryCluster repositories={$repos} collapsed={true} />
 
+	<!-- Footer timeline: in DOM flow (never overlays the canvas) -->
 	<EventTimeline events={$eventLog} on:eventClick={handleEventClick} />
 </div>
 

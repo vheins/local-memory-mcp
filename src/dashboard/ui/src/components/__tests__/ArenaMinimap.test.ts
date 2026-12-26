@@ -100,7 +100,11 @@ describe("ArenaMinimap", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		ctx2d = createCtxStub();
-		vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx2d as unknown as CanvasRenderingContext2D);
+		// @types/three pulls in @webgpu/types, which overloads getContext with a
+		// "webgpu" variant; cast through the overload's own return type.
+		vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
+			ctx2d as unknown as ReturnType<HTMLCanvasElement["getContext"]>
+		);
 	});
 
 	async function mountMinimap(props: MinimapProps = {}) {
@@ -214,6 +218,22 @@ describe("ArenaMinimap", () => {
 
 		// worldX/Y = 0 → pan centers the viewport: canvasW/2 - 0*zoom.
 		expect(mockSetPan).toHaveBeenCalledWith(VIEWPORT_INFO.canvasW / 2, VIEWPORT_INFO.canvasH / 2);
+		unmount(component);
+	});
+
+	it("exposes the minimap canvas as a labeled, keyboard-focusable control (P1-5)", async () => {
+		const renderer = makeRendererStub();
+		const { target, component } = await mountMinimap({
+			renderer,
+			layout: LAYOUT,
+			scene: makeScene(),
+			currentZoom: 1
+		});
+
+		const canvas = target.querySelector("canvas.minimap-canvas") as HTMLCanvasElement;
+		expect(canvas.tabIndex).toBe(0);
+		expect(canvas.getAttribute("role")).toBe("img");
+		expect(canvas.getAttribute("aria-label")).toMatch(/minimap/i);
 		unmount(component);
 	});
 });

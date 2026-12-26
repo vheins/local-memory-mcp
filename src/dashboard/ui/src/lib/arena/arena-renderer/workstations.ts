@@ -190,19 +190,21 @@ export function drawWorkstation(
 		ctx.restore();
 	}
 
-	// Task code
+	// Task code — two-line label: code line and title line, ellipsized only
+	// when the measured text exceeds the workstation width (no fixed char cut).
+	const codeLine = task.repo.split("/").pop() ? `${task.repo.split("/").pop()}·${task.taskCode}` : task.taskCode;
 	ctx.fillStyle = active ? "rgba(255,255,255,0.9)" : isDark ? "#374151" : "#6b7280";
 	ctx.font = arenaFont(ARENA_TEXT_LABEL, "bold", true);
 	ctx.textAlign = "center";
 	ctx.textBaseline = "bottom";
-	ctx.fillText(`${task.repo.split("/").pop()?.slice(0, 5)}·${task.taskCode}`.slice(0, 12), drawX, mY + SH - 1);
+	ctx.fillText(fitCanvasText(ctx, codeLine, DW), drawX, mY + SH - 1);
 
 	// Title
 	ctx.fillStyle = isDark ? "rgba(148,163,184,0.65)" : "rgba(71,85,105,0.65)";
 	ctx.font = arenaFont(ARENA_TEXT_MICRO);
 	ctx.textAlign = "center";
 	ctx.textBaseline = "top";
-	ctx.fillText(task.title.slice(0, 12), drawX, y + DH / 2 + 2);
+	ctx.fillText(fitCanvasText(ctx, task.title, DW), drawX, y + DH / 2 + 2);
 
 	// Progress bar
 	if (active && task.progress !== undefined && task.progress > 0) {
@@ -333,7 +335,8 @@ export function drawWorkstationSimplified(rc: RenderCtx, task: VisualTask) {
 	ctx.font = arenaFont(ARENA_TEXT_LABEL, "bold", true);
 	ctx.textAlign = "center";
 	ctx.textBaseline = "middle";
-	ctx.fillText(`${task.repo.split("/").pop()?.slice(0, 5)}·${task.taskCode}`.slice(0, 12), x, y);
+	const codeLine = task.repo.split("/").pop() ? `${task.repo.split("/").pop()}·${task.taskCode}` : task.taskCode;
+	ctx.fillText(fitCanvasText(ctx, codeLine, DW), x, y);
 
 	if (task.retryCount > 0) {
 		const bt = `${task.retryCount + 1}`;
@@ -352,10 +355,18 @@ export function drawWorkstationSimplified(rc: RenderCtx, task: VisualTask) {
 	ctx.font = arenaFont(ARENA_TEXT_MICRO);
 	ctx.textAlign = "center";
 	ctx.textBaseline = "top";
-	ctx.fillText(task.title.slice(0, 12), x, y + DH / 2 + 2);
+	ctx.fillText(fitCanvasText(ctx, task.title, DW), x, y + DH / 2 + 2);
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
+/** Ellipsize only when the measured text exceeds maxWidth (no fixed char cut). */
+function fitCanvasText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+	if (ctx.measureText(text).width <= maxWidth) return text;
+	let out = text;
+	while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) out = out.slice(0, -1);
+	return `${out}…`;
+}
+
 function drawBlockedBadge(rc: RenderCtx, task: VisualTask, drawX: number, mY: number, SW: number, ts: number) {
 	const { ctx } = rc;
 	const bc = blockedReasonColor(task.blockedReason!);

@@ -63,8 +63,20 @@ export function sectionX(innerX: number, colW: number, startCol: number): number
 	return innerX + startCol * (colW + GUTTER);
 }
 
-/** Occupancy-aware demand for one section: `(count + 1) * weight`. The +1 keeps empty sections visible. */
+/**
+ * Demand weight factor for an empty section. Empty rooms should collapse
+ * toward their minSpan instead of claiming space from static band weights, so
+ * they no longer dominate the grid while holding no workstations.
+ */
+export const EMPTY_SECTION_DEMAND_FACTOR = 0.25;
+
+/**
+ * Occupancy-aware demand for one section. Non-empty sections use
+ * `(count + 1) * weight`; empty sections use a quarter of their weight so the
+ * room stays visible at its minimum span without pulling space from busy rooms.
+ */
 export function demand(count: number, weight: number): number {
+	if (count <= 0) return weight * EMPTY_SECTION_DEMAND_FACTOR;
 	return (count + 1) * weight;
 }
 

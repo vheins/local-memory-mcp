@@ -62,6 +62,10 @@ export class ArenaRenderer {
 	private viewportZoom = 1.0;
 	private viewportPanX = 0;
 	private viewportPanY = 0;
+	/** Handoff id → first-seen timestamp (ms) gating the recent-beam window. */
+	private handoffFirstSeen = new Map<string, number>();
+	/** True between start() and stop(); gates wake() from scheduling frames. */
+	private running = false;
 
 	// ── Settle / Freeze Control (TASK-402 — mirrors the KG neural renderer's
 	// TASK-277 pattern: settle-detect → freeze → O(1) wake check) ────────────
@@ -130,22 +134,28 @@ export class ArenaRenderer {
 		this.layout = layout;
 		this.layoutManager = layout.layoutManager ?? getArenaLayoutManager();
 		this.isDark = isDark;
+		this.wake();
 	}
 	setHovered(id: string | null) {
 		this.hoveredId = id;
+		this.wake();
 	}
 	setFilter(filter: FilterState): void {
 		this.activeFilter = filter;
+		this.wake();
 	}
 	setReducedMotion(enabled: boolean): void {
 		this.reducedMotion = enabled;
+		this.wake();
 	}
 	setReducedTransparency(enabled: boolean): void {
 		this.reducedTransparency = enabled;
+		this.wake();
 	}
 	setSelected(id: string | null, type: "agent" | "task" | "repository" | null) {
 		this.selectedId = id;
 		this.selectedType = type;
+		this.wake();
 	}
 	getSelected() {
 		return { id: this.selectedId, type: this.selectedType };
@@ -153,6 +163,7 @@ export class ArenaRenderer {
 	start() {
 		// Reset settle state so a restart always renders (and a stale "frozen"
 		// flag from a previous session can never leave a dead canvas).
+		this.running = true;
 		this.quietFrames = 0;
 		this.frozen = false;
 		this.freezeGapPending = false;
@@ -164,16 +175,19 @@ export class ArenaRenderer {
 		this.lastRenderedFilter = null;
 		this.lastRenderedReducedMotion = false;
 		this.lastRenderedReducedTransparency = false;
-		this.rafId = requestAnimationFrame(this.loop);
+		if (!this.rafId) this.rafId = requestAnimationFrame(this.loop);
 	}
 	stop() {
+		this.running = false;
 		cancelAnimationFrame(this.rafId);
+		this.rafId = 0;
 	}
 
 	setViewport(zoom: number, panX: number, panY: number): void {
 		this.viewportZoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom));
 		this.viewportPanX = panX;
 		this.viewportPanY = panY;
+		this.wake();
 	}
 
 	getViewportWorldBounds(): { x: number; y: number; w: number; h: number } {
@@ -305,6 +319,23 @@ export class ArenaRenderer {
 	}
 
 	/**
+	 * Schedule a frame when work is pending. A frozen renderer stops its rAF
+	 * chain entirely (no idle rAF — VISUAL-FEAT-001); any external activity
+	 * signal restarts the loop here.
+	 */
+	private wake(): void {
+		if (!this.running) return;
+		if (!this.hasRenderWork()) return;
+		if (this.frozen) {
+			this.frozen = false;
+			this.quietFrames = 0;
+			this.freezeGapPending = true;
+			this.lastActivityTimestamp = typeof performance !== "undefined" ? performance.now() : 0;
+		}
+		if (!this.rafId) this.rafId = requestAnimationFrame(this.loop);
+	}
+
+	/**
 	 * Frame scheduling is exception-safe: the next rAF is always re-requested
 	 * in a finally, so a single render() throw (e.g. a transient degenerate
 	 * geometry or a context state hiccup) can never permanently freeze the
@@ -312,39 +343,30 @@ export class ArenaRenderer {
 	 * spam while the loop keeps animating. On a successful frame the dedup
 	 * key resets so an intermittent error is reported again when it recurs.
 	 *
-	 * Settle/freeze (TASK-402): frozen frames perform NO sim and NO render —
-	 * only the O(1) wake check — which turns "idle" into ~0 main-thread work.
+	 * Settle/freeze (TASK-402): once frozen the loop performs NO sim and NO
+	 * render and schedules NO further rAF; wake() resumes it on activity.
 	 */
 	private loop = (ts: number) => {
+		this.rafId = 0;
+		if (!this.running) return;
 		this.ts = ts;
 
 		// ── Settle detection + freeze ──
-		if (this.frozen) {
-			if (!this.hasRenderWork()) {
-				// At rest — retain the last frame; just re-schedule the cheap
-				// wake check. No sim, no render.
-				this.rafId = requestAnimationFrame(this.loop);
-				return;
-			}
-			this.frozen = false;
+		if (this.hasRenderWork()) {
 			this.quietFrames = 0;
 			this.lastActivityTimestamp = ts;
 		} else {
-			if (this.hasRenderWork()) {
-				this.quietFrames = 0;
-				this.lastActivityTimestamp = ts;
-			} else {
-				this.quietFrames++;
-				// Freeze after N quiet frames OR ~SETTLE_FREEZE_MS of quiet
-				// time — whichever comes first (expensive first frames after an
-				// interaction would otherwise stretch the frame-count delay).
-				if (
-					this.quietFrames >= ArenaRenderer.SETTLE_FREEZE_FRAMES ||
-					ts - this.lastActivityTimestamp >= ArenaRenderer.SETTLE_FREEZE_MS
-				) {
-					this.frozen = true;
-					this.freezeGapPending = true;
-				}
+			this.quietFrames++;
+			// Freeze after N quiet frames OR ~SETTLE_FREEZE_MS of quiet time —
+			// whichever comes first (expensive first frames after an interaction
+			// would otherwise stretch the frame-count delay).
+			if (
+				this.quietFrames >= ArenaRenderer.SETTLE_FREEZE_FRAMES ||
+				ts - this.lastActivityTimestamp >= ArenaRenderer.SETTLE_FREEZE_MS
+			) {
+				this.frozen = true;
+				this.freezeGapPending = true;
+				return;
 			}
 		}
 
@@ -384,7 +406,8 @@ export class ArenaRenderer {
 		} catch (err) {
 			this.logFrameError(err);
 		} finally {
-			this.rafId = requestAnimationFrame(this.loop);
+			// Re-arm only while unfrozen; freeze exits above stop the chain.
+			if (!this.frozen && this.running) this.rafId = requestAnimationFrame(this.loop);
 		}
 	};
 
@@ -399,6 +422,16 @@ export class ArenaRenderer {
 	// ── Main render ──────────────────────────────────────────────────────
 	private render() {
 		if (!this.layout) return;
+		if (this.scene) {
+			const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+			const active = new Set(this.scene.handoffs.map((h) => h.id));
+			for (const h of this.scene.handoffs) {
+				if (!this.handoffFirstSeen.has(h.id)) this.handoffFirstSeen.set(h.id, now);
+			}
+			for (const id of Array.from(this.handoffFirstSeen.keys())) {
+				if (!active.has(id)) this.handoffFirstSeen.delete(id);
+			}
+		}
 		renderArenaFrame({
 			canvas: this.canvas,
 			ctx: this.ctx,
@@ -410,6 +443,8 @@ export class ArenaRenderer {
 			panY: this.viewportPanY,
 			ts: this.ts,
 			hoveredId: this.hoveredId,
+			selectedId: this.selectedId,
+			handoffFirstSeen: this.handoffFirstSeen,
 			reducedMotion: this.reducedMotion,
 			reducedTransparency: this.reducedTransparency,
 			layoutManager: this.layoutManager,

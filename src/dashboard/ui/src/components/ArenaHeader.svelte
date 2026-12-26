@@ -51,8 +51,10 @@
 <style>
 	.arena-hdr {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
+		gap: 10px;
 		padding: 14px 20px;
 		border-bottom: 1px solid var(--color-border);
 		background: rgba(255, 255, 255, 0.03);
@@ -62,6 +64,7 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
+		min-width: 0;
 	}
 
 	.arena-icon {
@@ -85,7 +88,9 @@
 
 	.arena-hdr-right {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
+		min-width: 0;
 	}
 
 	.badge {
@@ -94,8 +99,12 @@
 		padding: 4px 10px;
 		border-radius: 999px;
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
+		justify-content: center;
 		gap: 5px;
+		max-width: 100%;
+		white-space: normal;
 	}
 	.badge.loading {
 		color: var(--color-text-muted);
@@ -118,5 +127,18 @@
 		background: #10b981;
 		animation: status-blink 1.8s ease-in-out infinite;
 		flex-shrink: 0;
+	}
+
+	@media (max-width: 640px) {
+		.arena-hdr {
+			padding: 10px 12px;
+		}
+		.arena-hdr-right {
+			width: 100%;
+		}
+		.badge {
+			justify-content: flex-start;
+			border-radius: 12px;
+		}
 	}
 </style>

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import ContextMenu from "./ContextMenu.svelte";
-	import { ArenaRenderer } from "../lib/arena/arenaRenderer";
+	import type { ArenaRendererLike } from "../lib/arena/arenaRendererContract";
 	import type { ArenaScene } from "../lib/arena/arenaTypes";
 	import { arenaStateManager } from "../lib/arena/arenaStateManager";
 
@@ -28,7 +28,7 @@
 		onhover,
 		onselect
 	}: {
-		renderer?: ArenaRenderer | null;
+		renderer?: ArenaRendererLike | null;
 		scene?: ArenaScene | null;
 		canvas: HTMLCanvasElement;
 		zoom?: number;
@@ -42,13 +42,14 @@
 	let isPanning = $state(false);
 	let panLastX = 0;
 	let panLastY = 0;
+	/** True once a pan/orbit drag moved — suppresses the click that follows. */
+	let panMoved = false;
 	let lastClickTime = 0;
 	let ctxVisible = $state(false);
 	let ctxX = $state(0);
 	let ctxY = $state(0);
 	let ctxEntityType: "agent" | "task" | "repository" | null = $state(null);
 	let ctxEntityId: string | null = $state(null);
-	let focusMode: "canvas" | "controls" = "canvas";
 	let selectedEntityId: string | null = null;
 	let selectedEntityType: "agent" | "task" | "repository" | null = null;
 
@@ -61,6 +62,18 @@
 	 * it would offset every click by the DPR factor on HiDPI displays. The
 	 * element's CSS box already IS the CSS-pixel space.
 	 */
+	// The canvas is a keyboard-reachable application surface (tabindex=0), but
+	// it is a sibling of this overlay — keydown on the focused canvas does not
+	// bubble through `.interaction-layer`. Listen on the canvas directly so the
+	// shortcuts (arrows, 1-5, r, e, Space) actually fire.
+	$effect(() => {
+		const el = canvas;
+		if (!el) return;
+		const handler = (e: KeyboardEvent) => onKeyDown(e);
+		el.addEventListener("keydown", handler);
+		return () => el.removeEventListener("keydown", handler);
+	});
+
 	function canvasCoords(e: MouseEvent): { cx: number; cy: number } {
 		const rect = canvas.getBoundingClientRect();
 		return { cx: e.clientX - rect.left, cy: e.clientY - rect.top };
@@ -72,6 +85,11 @@
 			const dy = e.clientY - panLastY;
 			panLastX = e.clientX;
 			panLastY = e.clientY;
+			if (dx !== 0 || dy !== 0) panMoved = true;
+			if (renderer?.orbitBy) {
+				renderer.orbitBy(dx, dy);
+				return;
+			}
 			// Pointer deltas are already CSS pixels, and pan is stored in CSS
 			// pixels — no backing-store scaling (see canvasCoords).
 			arenaStateManager.setPan(panX + dx, panY + dy);
@@ -84,8 +102,7 @@
 		const { cx, cy } = canvasCoords(e);
 		const hit = renderer.hitTest(cx, cy);
 		if (hit) {
-			const aid = hit.type === "agent" ? hit.id : null;
-			renderer.setHovered(aid);
+			renderer.setHovered(hit.id);
 			onhover?.(hit.id, hit.type, {
 				x: e.clientX - canvas.getBoundingClientRect().left + 14,
 				y: e.clientY - canvas.getBoundingClientRect().top - 10
@@ -97,16 +114,27 @@
 	}
 
 	function onMouseDown(e: MouseEvent): void {
-		if (e.button !== 1) return;
-		e.preventDefault();
-		isPanning = true;
-		panLastX = e.clientX;
-		panLastY = e.clientY;
-		canvas.style.cursor = "grabbing";
+		// Focus the canvas so keyboard shortcuts work after a pointer click
+		// (the overlay would otherwise leave focus on the body).
+		if (e.button === 0 || e.button === 1) canvas.focus({ preventScroll: true });
+		// Middle button pans (2D) / orbits (3D); left-drag also orbits in 3D.
+		if (e.button === 1) {
+			e.preventDefault();
+			isPanning = true;
+			panLastX = e.clientX;
+			panLastY = e.clientY;
+			canvas.style.cursor = "grabbing";
+		} else if (e.button === 0 && renderer?.orbitBy && !e.shiftKey) {
+			isPanning = true;
+			panMoved = false;
+			panLastX = e.clientX;
+			panLastY = e.clientY;
+		}
 	}
 
 	function onMouseUp(e: MouseEvent): void {
-		if (e.button !== 1 || !isPanning) return;
+		if (!isPanning) return;
+		if (e.button !== 1 && e.button !== 0) return;
 		isPanning = false;
 		canvas.style.cursor = "default";
 	}
@@ -133,6 +161,11 @@
 
 	function onCanvasClick(e: MouseEvent): void {
 		if (e.button !== 0) return;
+		// A drag-orbit in 3D ends with a click; it must not also select.
+		if (panMoved) {
+			panMoved = false;
+			return;
+		}
 		const now = Date.now();
 		const { cx, cy } = canvasCoords(e);
 		if (now - lastClickTime < 350) {
@@ -201,16 +234,11 @@
 		if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 		if (!scene) return;
 		switch (e.key) {
-			case "Tab":
-				e.preventDefault();
-				focusMode = focusMode === "canvas" ? "controls" : "canvas";
-				if (focusMode === "canvas") canvas?.focus();
-				break;
 			case "ArrowUp":
 			case "ArrowDown":
 			case "ArrowLeft":
 			case "ArrowRight":
-				if (focusMode !== "canvas" || !renderer) break;
+				if (!renderer) break;
 				e.preventDefault();
 				navigateEntity(e.key);
 				break;
@@ -237,14 +265,12 @@
 				if (e.ctrlKey || e.metaKey) break;
 				e.preventDefault();
 				arenaStateManager.resetView();
+				renderer?.resetCamera?.();
 				break;
-			case "f": {
-				if (e.ctrlKey || e.metaKey) break;
-				e.preventDefault();
-				const fb = document.querySelector(".filter-bar") as HTMLElement | null;
-				if (fb) fb.style.display = fb.style.display === "none" ? "" : "none";
+			case "f":
+				// FilterBar owns the "f" shortcut (window-level toggle); the old
+				// handler here queried a non-existent `.filter-bar` selector.
 				break;
-			}
 			case "e":
 				if (e.ctrlKey || e.metaKey) break;
 				e.preventDefault();
@@ -359,7 +385,6 @@
 	onwheel={onWheel}
 	onclick={onCanvasClick}
 	oncontextmenu={onContextMenu}
-	onkeydown={onKeyDown}
 	role="none"
 >
 	<ContextMenu

@@ -1,4 +1,5 @@
 import type { VisualAgent, ZoneRect } from "../arenaTypes";
+import { separatePoints } from "./separation";
 import {
 	SPEED_WALK,
 	SPEED_WANDER,
@@ -85,6 +86,22 @@ export function updateAgents(
 			a.facing = Math.abs(a.vx) > Math.abs(a.vy) ? (a.vx > 0 ? "right" : "left") : a.vy > 0 ? "down" : "up";
 		} else {
 			a.walkPhase = a.walkPhase > 0.05 ? a.walkPhase * 0.85 : 0;
+		}
+	}
+	// Soft agent-agent separation (P0-1): co-located agents otherwise pile
+	// into a vertical stack. Handoff walkers keep their scripted path.
+	if (!reducedMotion) {
+		const movable: Array<{ x: number; y: number }> = [];
+		for (const a of agents.values()) {
+			if (!a.handoffAnim) movable.push(a);
+		}
+		if (movable.length >= 2) {
+			separatePoints(movable, 22, {
+				minX: idleZone.x + 8,
+				minY: idleZone.y + 8,
+				maxX: idleZone.x + idleZone.w - 8,
+				maxY: idleZone.y + idleZone.h - 8
+			});
 		}
 	}
 }

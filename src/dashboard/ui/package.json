@@ -7,11 +7,13 @@
 		"dompurify": "^3.4.13",
 		"marked": "^18.0.0",
 		"svelte": "^5.55.9",
-		"sweetalert2": "^11.26.25"
+		"sweetalert2": "^11.26.25",
+		"three": "0.182.0"
 	},
 	"devDependencies": {
 		"@testing-library/jest-dom": "^7.0.1",
 		"@testing-library/svelte": "^5.4.2",
+		"@types/three": "0.182.0",
 		"jsdom": "^30.0.0",
 		"vitest": "^5.0.1"
 	}

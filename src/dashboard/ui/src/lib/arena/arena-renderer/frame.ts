@@ -64,6 +64,10 @@ export interface ArenaFrameArgs {
 	panY: number;
 	ts: number;
 	hoveredId: string | null;
+	/** Selected entity id — handoff beams are gated to hover/selection. */
+	selectedId?: string | null;
+	/** Handoff id → first-seen timestamp (ms) for the recent-beam window. */
+	handoffFirstSeen?: ReadonlyMap<string, number>;
 	reducedMotion: boolean;
 	reducedTransparency: boolean;
 	layoutManager: ArenaLayoutManager;
@@ -180,6 +184,8 @@ export function renderArenaFrame(args: ArenaFrameArgs): void {
 		panY: py,
 		ts,
 		hoveredId,
+		selectedId,
+		handoffFirstSeen,
 		reducedMotion,
 		reducedTransparency,
 		layoutManager,
@@ -194,7 +200,22 @@ export function renderArenaFrame(args: ArenaFrameArgs): void {
 	// routine has to know the ratio exists.
 	const dpr = getCanvasDpr(canvas);
 	const css = getCanvasCssSize(canvas);
-	const rc = makeCtx(ctx, css.w, css.h, isDark, ts, z, px, py, lod, hoveredId, reducedMotion, reducedTransparency);
+	const rc = makeCtx(
+		ctx,
+		css.w,
+		css.h,
+		isDark,
+		ts,
+		z,
+		px,
+		py,
+		lod,
+		hoveredId,
+		reducedMotion,
+		reducedTransparency,
+		selectedId ?? null,
+		handoffFirstSeen
+	);
 
 	ctx.setTransform(1, 0, 0, 1, 0, 0);
 	ctx.clearRect(0, 0, canvas.width, canvas.height);

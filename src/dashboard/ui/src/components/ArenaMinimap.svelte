@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ArenaRenderer } from "../lib/arena/arenaRenderer";
+	import type { ArenaRendererLike } from "../lib/arena/arenaRendererContract";
 	import type { ArenaLayoutConfig, ArenaScene } from "../lib/arena/arenaTypes";
 	import { arenaStateManager } from "../lib/arena/arenaStateManager";
 	import { STATUS_TO_ZONE } from "../lib/arena/arenaTransform-utils";
@@ -11,7 +11,7 @@
 		isDark = false,
 		currentZoom = 1
 	}: {
-		renderer?: ArenaRenderer | null;
+		renderer?: ArenaRendererLike | null;
 		layout?: ArenaLayoutConfig | null;
 		scene?: ArenaScene | null;
 		isDark?: boolean;
@@ -125,8 +125,12 @@
 		const my = e.clientY - rect.top;
 		const worldW = layout.canvasWidth;
 		const worldH = layout.canvasHeight;
-		const scaleX = minimapCanvas.width / worldW;
-		const scaleY = minimapCanvas.height / worldH;
+		// Map pointer CSS pixels (not the canvas backing store) onto the world
+		// so touch/narrow layouts with a CSS-scaled minimap stay accurate.
+		const cssW = rect.width || minimapCanvas.width;
+		const cssH = rect.height || minimapCanvas.height;
+		const scaleX = cssW / worldW;
+		const scaleY = cssH / worldH;
 		const scale = Math.min(scaleX, scaleY);
 
 		// Convert minimap click to world coords, then center viewport
@@ -143,11 +147,15 @@
 </script>
 
 <div class="minimap-wrap">
+	<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
 	<canvas
 		bind:this={minimapCanvas}
 		class="minimap-canvas"
 		width={160}
 		height={100}
+		tabindex="0"
+		role="img"
+		aria-label="Arena minimap — click to center the viewport on that area"
 		onmousedown={onMinimapMouseDown}
 		onmousemove={onMinimapMouseMove}
 		onmouseup={onMinimapMouseUp}
@@ -156,18 +164,28 @@
 </div>
 
 <style>
+	/* Flow layout: sits in the arena DOM chrome row, never over rooms. */
 	.minimap-wrap {
-		position: absolute;
-		top: 8px;
-		right: 8px;
-		z-index: 15;
 		border-radius: 6px;
 		overflow: hidden;
-		box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-		pointer-events: auto;
+		border: 1px solid var(--color-border);
+		line-height: 0;
 	}
 	.minimap-canvas {
 		display: block;
 		cursor: crosshair;
+	}
+	.minimap-canvas:focus-visible {
+		outline: 3px solid var(--color-primary);
+		outline-offset: 2px;
+	}
+	@media (max-width: 640px) {
+		.minimap-wrap {
+			max-width: 100%;
+		}
+		.minimap-canvas {
+			width: 120px;
+			height: 75px;
+		}
 	}
 </style>

@@ -92,10 +92,10 @@ export function getCanvasCssSize(canvas: HTMLCanvasElement): { w: number; h: num
 export const ARENA_FONT_STACK = "system-ui,-apple-system,'Segoe UI',sans-serif";
 export const ARENA_FONT_MONO = "ui-monospace,SFMono-Regular,Menlo,monospace";
 
-export const ARENA_TEXT_TITLE = 13;
-export const ARENA_TEXT_BODY = 11;
-export const ARENA_TEXT_LABEL = 10;
-export const ARENA_TEXT_MICRO = 9;
+export const ARENA_TEXT_TITLE = 15;
+export const ARENA_TEXT_BODY = 13;
+export const ARENA_TEXT_LABEL = 12;
+export const ARENA_TEXT_MICRO = 11;
 
 /** Build a canvas font string from the scale. `weight` omitted = regular. */
 export function arenaFont(size: number, weight?: "bold", mono = false): string {
@@ -213,6 +213,10 @@ export interface RenderCtx {
 	panY: number;
 	lod: LODLevel;
 	hoveredId: string | null;
+	/** Selected entity id — gates handoff beams to the focused entity. */
+	selectedId?: string | null;
+	/** First-seen timestamps (ms) for handoffs — gates recently active beams. */
+	handoffFirstSeen?: ReadonlyMap<string, number>;
 	reducedMotion: boolean;
 	reducedTransparency: boolean;
 }
@@ -229,9 +233,26 @@ export function makeCtx(
 	lod: LODLevel,
 	hoveredId: string | null,
 	reducedMotion: boolean,
-	reducedTransparency: boolean
+	reducedTransparency: boolean,
+	selectedId: string | null = null,
+	handoffFirstSeen?: ReadonlyMap<string, number>
 ): RenderCtx {
-	return { ctx, canvasW, canvasH, isDark, ts, zoom, panX, panY, lod, hoveredId, reducedMotion, reducedTransparency };
+	return {
+		ctx,
+		canvasW,
+		canvasH,
+		isDark,
+		ts,
+		zoom,
+		panX,
+		panY,
+		lod,
+		hoveredId,
+		selectedId,
+		handoffFirstSeen,
+		reducedMotion,
+		reducedTransparency
+	};
 }
 
 // ─── Filter helpers ─────────────────────────────────────────────────────────

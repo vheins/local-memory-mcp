@@ -296,9 +296,10 @@
 		font-size: 0.72rem;
 		color: var(--color-text-muted);
 		margin-bottom: 6px;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		/* Full task title in the tooltip: wrap instead of truncating. */
+		white-space: normal;
+		overflow-wrap: anywhere;
+		line-height: 1.35;
 	}
 	.tt-badge {
 		font-size: 0.6rem;

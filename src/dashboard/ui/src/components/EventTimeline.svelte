@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { createEventDispatcher } from "svelte";
 	import type { EventLogEntry } from "../lib/arena/arenaEvents";
+	import { arenaStateManager } from "../lib/arena/arenaStateManager";
 	import TimelineHeader from "./TimelineHeader.svelte";
 	import TimelineEvent from "./TimelineEvent.svelte";
 
@@ -8,9 +9,12 @@
 	export let visible: boolean = true;
 
 	const dispatch = createEventDispatcher();
+	const arenaStore = arenaStateManager.getStore();
 
-	let expanded = false;
-	let paused = false;
+	// Expanded / paused are driven by the arena store so the keyboard shortcuts
+	// (e timeline, Space pause) and the header controls stay in sync.
+	$: expanded = $arenaStore.ui.timelineVisible;
+	$: paused = $arenaStore.ui.paused;
 	let activeFilter = "all"; // "all" | "errors" | "tasks" | "agents"
 	let eventContainer: HTMLDivElement;
 
@@ -24,7 +28,7 @@
 	}
 
 	function toggleExpand() {
-		expanded = !expanded;
+		arenaStateManager.toggleTimeline();
 	}
 
 	function handleEventClick(entry: EventLogEntry) {
@@ -36,7 +40,7 @@
 	}
 
 	function togglePause() {
-		paused = !paused;
+		arenaStateManager.togglePause();
 	}
 
 	$: filteredEvents = events.filter((e) => {
@@ -85,28 +89,14 @@
 </div>
 
 <style>
+	/* Flow layout: a footer row of the arena root, never an overlay. */
 	.event-timeline {
-		position: absolute;
-		bottom: 0;
-		left: 0;
-		right: 0;
-		z-index: 40;
+		position: relative;
 		border-top: 1px solid var(--color-border);
-		box-shadow: var(--glass-shadow-elevated);
-		transform: translateY(100%);
-		transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 		display: flex;
 		flex-direction: column;
 		background: var(--glass-bg-strong);
 		border-radius: 0 0 12px 12px;
-	}
-
-	.event-timeline.visible {
-		transform: translateY(calc(100% - 36px));
-	}
-
-	.event-timeline.expanded {
-		transform: translateY(0);
 	}
 
 	.timeline-body {
