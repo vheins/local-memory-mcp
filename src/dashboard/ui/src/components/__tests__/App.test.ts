@@ -262,6 +262,9 @@ describe("App shell gate (TASK-418)", () => {
 		// TASK-411 global-mode banner is present only with no repo filter.
 		expect(target.querySelector(".notice-banner")).not.toBeNull();
 		expect(target.textContent).toContain("Global queue");
+		// VISUAL-FIX-007: the status summary states its server-wide scope.
+		expect(target.textContent).toContain("across every workspace");
+		expect(target.textContent).toContain("Worker counters across all workspaces");
 		// loadJobs fires in global mode with an empty repo (server-wide outbox).
 		expect(mock.api.queueJobs).toHaveBeenCalledWith({
 			repo: "",
@@ -323,6 +326,10 @@ describe("App shell gate (TASK-418)", () => {
 		// Global banner is global-mode-only.
 		expect(target.querySelector(".notice-banner")).toBeNull();
 		expect(target.textContent).not.toContain("Global queue");
+		// VISUAL-FIX-007: workspace-scoped copy never accompanies global stats.
+		expect(target.textContent).toContain("Failed embedding and knowledge-extraction jobs for this workspace");
+		expect(target.textContent).toContain("Queue status covers every workspace");
+		expect(target.textContent).toContain("Worker counters across all workspaces");
 		// QueuePage receives the selected repo scope.
 		expect(mock.api.queueJobs).toHaveBeenCalledWith({
 			repo: "my-repo",

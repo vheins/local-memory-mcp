@@ -1,17 +1,20 @@
 <script lang="ts">
 	import Icon from "../lib/Icon.svelte";
+	import { SectionHeading } from "./ui";
 	import type { QueueStatus } from "../lib/api";
 
 	/**
 	 * Queue status summary (TASK-297 split — F2) — global worker/queue
 	 * counters rendered as-is from GET /api/queue/status. Pure presentational:
 	 * `status` is the raw QueueStatus payload and all fetching/orchestration
-	 * lives in QueuePage. Counts are GLOBAL (not repo-scoped) by contract.
+	 * lives in QueuePage. Counts are GLOBAL (not repo-scoped) by contract, so
+	 * the section states that scope visibly (VISUAL-FIX-007).
 	 */
 	let { status = null }: { status: QueueStatus | null } = $props();
 </script>
 
-<section class="queue-section" aria-label="Queue status summary">
+<section class="queue-section" aria-label="Queue status across all workspaces">
+	<SectionHeading title="Queue status" description="Worker counters across all workspaces." />
 	<div class="stat-grid">
 		<div class="stat-card">
 			<div class="stat-label">Pending</div>

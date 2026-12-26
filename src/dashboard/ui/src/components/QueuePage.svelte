@@ -152,10 +152,12 @@
 <!-- The page title is a real h1 at page-title size, not an 11px uppercase
      `.section-label` styled div. Scope is stated in the description rather than
      as a floating pill, because "which queue am I looking at" is the single
-     most consequential fact on this page. -->
+     most consequential fact on this page: the failed-jobs table follows the
+     selected workspace, while the status summary is server-wide
+     (VISUAL-FIX-007). -->
 <PageHeader
 	description={repo
-		? "Embedding and knowledge-extraction jobs for this workspace."
+		? "Failed embedding and knowledge-extraction jobs for this workspace. Queue status covers every workspace."
 		: "Server-wide embedding and knowledge-extraction outbox, across every workspace."}
 />
 
