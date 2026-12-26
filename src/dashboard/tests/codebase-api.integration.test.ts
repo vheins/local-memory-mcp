@@ -7,7 +7,7 @@
  * live in their own files. Tests run against an in-memory SQLiteStore.
  */
 
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import { createTempDir, createTempTsFile, startCodebaseServer } from "./codebase-api.shared";
 
@@ -51,6 +51,22 @@ describe("Codebase API: index, metadata & search", () => {
 			expect(body.repo).toBe("test-repo");
 			expect(body.isIndexed).toBe(true);
 			expect(body.totalFiles).toBeGreaterThanOrEqual(1);
+		});
+
+		it("returns 200 when the repo has no owner and no owner can be inferred (VISUAL-FIX-001)", async () => {
+			// Non-git CWD → injectOwner cannot infer an owner from the git remote,
+			// so params reach the schema with `owner` undefined (the dashboard
+			// repo-keyed path per ADR-008).
+			const cwdSpy = vi.spyOn(process, "cwd").mockReturnValue(createTempDir());
+			try {
+				const res = await fetch(`${baseUrl}/api/codebase/index-status?repo=ownerless-repo`);
+				expect(res.status).toBe(200);
+				const body = (await res.json()) as Record<string, any>;
+				expect(body.repo).toBe("ownerless-repo");
+				expect(body.isIndexed).toBe(false);
+			} finally {
+				cwdSpy.mockRestore();
+			}
 		});
 	});
 

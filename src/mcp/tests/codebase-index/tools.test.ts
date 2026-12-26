@@ -99,6 +99,16 @@ describe("IndexStatusSchema", () => {
 	it("rejects missing repo", () => {
 		expect(() => IndexStatusSchema.parse({ owner: "vheins" })).toThrow();
 	});
+
+	it("accepts a missing owner (dashboard repo-keyed view, ADR-008)", () => {
+		const result = IndexStatusSchema.parse({ json: true, repo: "test-repo" });
+		expect(result.repo).toBe("test-repo");
+		expect(result.owner).toBeUndefined();
+	});
+
+	it("still rejects an explicit empty owner", () => {
+		expect(() => IndexStatusSchema.parse({ owner: "", repo: "test-repo" })).toThrow();
+	});
 });
 
 // ── Handler tests ───────────────────────────────────────────────────────

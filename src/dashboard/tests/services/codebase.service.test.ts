@@ -235,6 +235,15 @@ describe("CodebaseService read delegation", () => {
 		);
 	});
 
+	it("getIndexStatus omits owner when no owner can be inferred (repo-keyed dashboard view)", async () => {
+		vi.mocked(mocks.handleCodebaseIndexStatus).mockResolvedValue({ structuredContent: { status: "fresh" } });
+		vi.spyOn(process, "cwd").mockReturnValue(tmpRoot);
+
+		await CodebaseService.getIndexStatus("widgets");
+
+		expect(mocks.handleCodebaseIndexStatus).toHaveBeenCalledWith({ repo: "widgets" }, mocks.db, expect.any(Object));
+	});
+
 	it("startIndex resolves the path and delegates with force + globs", async () => {
 		vi.stubEnv("CODEBASE_REPOS_DIR", reposDir);
 		vi.mocked(mocks.handleCodebaseIndexRepository).mockResolvedValue({ structuredContent: { indexed: 5 } });

@@ -32,8 +32,14 @@ export const IndexRepoSchema = z.object({
 	excludeGlobs: z.array(z.string()).optional()
 });
 
+/**
+ * Index-status params. `owner` is OPTIONAL: the dashboard repo-keyed view
+ * (ADR-008) and `injectOwner` legitimately omit it when no owner can be
+ * inferred (codebase index is keyed on `repo` only). An explicit owner is
+ * still validated as a non-empty string when provided.
+ */
 export const IndexStatusSchema = z.object({
-	owner: z.string().min(1),
+	owner: z.string().min(1).optional(),
 	repo: z.string().min(1).transform(normalizeRepo),
 	repoPath: z.string().optional()
 });
