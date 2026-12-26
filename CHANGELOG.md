@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.54.1] — 2026-12-26
+
+### Fixed
+
+- **Dashboard UI tests resolve the `$lib` alias under the root vitest config (`c87d388f`):** the release pipeline (`release.yml`) failed at `npm run test` on tag `v0.54.0` because dashboard UI test files importing `$lib/*` could not resolve the alias when the suite runs from the repo root. The root `vitest.config.ts` now defines `resolve.alias.$lib`, restoring the test run and unblocking the publish/release step. No runtime change.
+
 ## [0.54.0] — 2026-12-26
 
 ### Added
