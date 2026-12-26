@@ -289,9 +289,28 @@ export function buildArenaThreeScene(input: ArenaBuildInput): ArenaThreeSceneHan
 	syncClaimLinks(scene);
 
 	// ── Handoff beams (only hovered/selected/recent) ──────────────────────
+	// One persistent LineSegments with a preallocated position buffer: per-frame
+	// updates rewrite the buffer in place instead of allocating new GPU objects.
 	const handoffGroup = new THREE.Group();
 	handoffGroup.name = "handoff-beams";
 	root.add(handoffGroup);
+	let handoffCapacity = Math.max(1, scene.handoffs.length);
+	const handoffGeom = new THREE.BufferGeometry();
+	const handoffAttr = new THREE.Float32BufferAttribute(new Float32Array(handoffCapacity * 6), 3);
+	handoffGeom.setAttribute("position", handoffAttr);
+	handoffGeom.setDrawRange(0, 0);
+	const handoffLines = new THREE.LineSegments(
+		handoffGeom,
+		new THREE.LineBasicMaterial({
+			color: "#f59e0b",
+			transparent: !reducedTransparency,
+			opacity: reducedTransparency ? 0.8 : 0.55
+		})
+	);
+	handoffLines.name = "handoff-beam";
+	handoffLines.frustumCulled = false;
+	handoffLines.visible = false;
+	handoffGroup.add(handoffLines);
 
 	// ── Hover / selection ring ────────────────────────────────────────────
 	const ring = new THREE.Mesh(
@@ -350,12 +369,8 @@ export function buildArenaThreeScene(input: ArenaBuildInput): ArenaThreeSceneHan
 			mat.color.set(selectedId ? "#f59e0b" : "#ffffff");
 		},
 		updateHandoffs(sceneData, refs, firstSeen, now, activeFilter) {
-			while (handoffGroup.children.length > 0) {
-				const child = handoffGroup.children.pop() as THREE.Object3D;
-				disposeObject(child);
-			}
 			const activeFilterOn = isFilterActive(activeFilter);
-			const points: number[] = [];
+			const pts: number[] = [];
 			for (const h of sceneData.handoffs) {
 				const from = sceneData.agents.get(h.fromAgentId);
 				if (!from) continue;
@@ -375,21 +390,25 @@ export function buildArenaThreeScene(input: ArenaBuildInput): ArenaThreeSceneHan
 				} else continue;
 				const seen = firstSeen.get(h.id) ?? 0;
 				if (!shouldShowHandoff(h, refs, seen, now)) continue;
-				points.push(from.x - halfW, 14, from.y - halfH, toX - halfW, 14, toY - halfH);
+				pts.push(from.x - halfW, 14, from.y - halfH, toX - halfW, 14, toY - halfH);
 			}
-			if (points.length === 0) return;
-			const geom = new THREE.BufferGeometry();
-			geom.setAttribute("position", new THREE.Float32BufferAttribute(points, 3));
-			const lines = new THREE.LineSegments(
-				geom,
-				new THREE.LineBasicMaterial({
-					color: "#f59e0b",
-					transparent: !reducedTransparency,
-					opacity: reducedTransparency ? 0.8 : 0.55
-				})
-			);
-			lines.name = "handoff-beam";
-			handoffGroup.add(lines);
+			const count = pts.length / 6;
+			if (count === 0) {
+				handoffLines.visible = false;
+				handoffGeom.setDrawRange(0, 0);
+				return;
+			}
+			// Grow the buffer only when the beam count exceeds its capacity.
+			if (count > handoffCapacity) {
+				handoffCapacity = count;
+				handoffGeom.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(count * 6), 3));
+			}
+			const attr = handoffGeom.getAttribute("position") as THREE.Float32BufferAttribute;
+			const arr = attr.array as Float32Array;
+			for (let i = 0; i < count * 6; i++) arr[i] = pts[i];
+			attr.needsUpdate = true;
+			handoffGeom.setDrawRange(0, count * 2);
+			handoffLines.visible = true;
 		},
 		setAggregateLod(aggregate) {
 			clusters.visible = aggregate;

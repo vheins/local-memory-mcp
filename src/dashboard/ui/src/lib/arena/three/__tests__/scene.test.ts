@@ -205,4 +205,36 @@ describe("ArenaThreeScene", () => {
 		expect(geomDispose).not.toHaveBeenCalled();
 		expect(matDispose).toHaveBeenCalled();
 	});
+
+	it("reuses one handoff geometry and material across per-frame updates (FIXR-006)", () => {
+		const scene = makeScene([makeAgent("a1"), makeAgent("a2", { x: 300, y: 320 })], [], [
+			{ id: "h1", fromAgentId: "a1", toAgentId: "a2", taskId: "t1" }
+		] as unknown as ArenaScene["handoffs"]);
+		const handle = build(scene);
+		const beam = findByName<THREE.LineSegments>(handle.root, "handoff-beam")!;
+		const geom = beam.geometry;
+		const mat = beam.material;
+		const firstSeen = new Map<string, number>([["h1", 1000]]);
+		const refs = { hoveredId: "a1", selectedId: null };
+
+		handle.updateHandoffs(scene, refs, firstSeen, 1000, EMPTY_FILTER);
+		expect(beam.visible).toBe(true);
+		expect(geom.drawRange.count).toBe(2);
+
+		// Move the agent and update again: same geometry/material, new positions.
+		scene.agents.get("a1")!.x = 640;
+		handle.updateHandoffs(scene, refs, firstSeen, 1016, EMPTY_FILTER);
+		expect(beam.geometry).toBe(geom);
+		expect(beam.material).toBe(mat);
+		const attr = geom.getAttribute("position") as THREE.BufferAttribute;
+		expect(attr.getX(0)).toBeCloseTo(640 - W / 2, 5);
+
+		// No visible beams hides the line and clears the draw range.
+		handle.updateHandoffs(scene, { hoveredId: null, selectedId: null }, new Map(), 1e9, EMPTY_FILTER);
+		expect(beam.visible).toBe(false);
+		expect(geom.drawRange.count).toBe(0);
+		expect(beam.geometry).toBe(geom);
+
+		handle.dispose();
+	});
 });
