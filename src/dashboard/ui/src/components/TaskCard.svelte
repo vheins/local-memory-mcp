@@ -144,6 +144,7 @@
 	/* ── Header ── */
 	.card-header {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 6px;
@@ -155,7 +156,7 @@
 		align-items: center;
 		gap: 4px;
 		min-width: 0;
-		flex: 1;
+		flex: 1 1 auto;
 	}
 
 	.task-card-checkbox {
@@ -183,6 +184,7 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		max-width: 110px;
+		flex-shrink: 0;
 	}
 
 	/* ── Title ── */
