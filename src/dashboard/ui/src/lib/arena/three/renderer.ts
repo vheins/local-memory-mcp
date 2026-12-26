@@ -325,6 +325,11 @@ export class ArenaThreeRenderer implements ArenaRendererLike {
 		this.sceneRoot.background = new THREE.Color(this.isDark ? "#0a0e1a" : "#dde3ed");
 		this.lastSignature = sceneSignature(this.scene);
 		this.sceneDirty = false;
+		// A fresh handle defaults to detailed LOD; re-apply the current LOD state
+		// before rendering so a rebuild while zoomed out stays in aggregate mode.
+		const aggregate = isAggregateLod(this.viewportZoom);
+		this.lastAggregate = aggregate;
+		this.handle.setAggregateLod(aggregate);
 		this.renderOnce();
 	}
 
