@@ -55,6 +55,12 @@ const TASK_PRIORITY_COLORS: Record<string, string> = {
 
 function disposeObject(root: THREE.Object3D): void {
 	root.traverse((obj) => {
+		// Sprites share a module-level geometry owned by Three; disposeSprite
+		// handles their material/texture only.
+		if (obj instanceof THREE.Sprite) {
+			disposeSprite(obj);
+			return;
+		}
 		const mesh = obj as THREE.Mesh;
 		if (mesh.geometry) mesh.geometry.dispose();
 		const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
@@ -63,7 +69,6 @@ function disposeObject(root: THREE.Object3D): void {
 		} else if (mat) {
 			disposeMaterial(mat);
 		}
-		if (obj instanceof THREE.Sprite) disposeSprite(obj);
 	});
 }
 

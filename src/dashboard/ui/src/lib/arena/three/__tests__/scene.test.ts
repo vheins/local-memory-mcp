@@ -186,4 +186,23 @@ describe("ArenaThreeScene", () => {
 
 		handle.dispose();
 	});
+
+	it("does not dispose Three's shared Sprite geometry while disposing sprite materials (FIXR-005)", () => {
+		const scene = makeScene([makeAgent("a1")], [makeTask("t1")]);
+		const handle = build(scene);
+
+		let sprite: THREE.Sprite | null = null;
+		handle.root.traverse((o) => {
+			if (!sprite && o instanceof THREE.Sprite) sprite = o;
+		});
+		expect(sprite).not.toBeNull();
+		const spriteGeometry = (sprite as unknown as THREE.Sprite).geometry;
+		const geomDispose = vi.spyOn(spriteGeometry, "dispose");
+		const matDispose = vi.spyOn((sprite as unknown as THREE.Sprite).material, "dispose");
+
+		handle.dispose();
+
+		expect(geomDispose).not.toHaveBeenCalled();
+		expect(matDispose).toHaveBeenCalled();
+	});
 });
