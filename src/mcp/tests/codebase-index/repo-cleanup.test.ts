@@ -1,12 +1,13 @@
 /**
- * Repo scope cleanup tests (TASK-019C + TASK-020).
+ * Repo scope cleanup tests (TASK-019C + TASK-020 + TASK-021 + TASK-022).
  *
  * Covers the cleanup contract: dry-run counts without deletes, cascaded
  * deletion across derived codebase tables + FTS + queue_jobs + exploration +
  * KG + registry, durable knowledge preservation, idempotency, bounded chunked
  * deletion (self-FK parent/child symbols), missing-path orphan sweep, the
- * in-flight index guard (typed refusal + retryable INDEX_IN_PROGRESS), and the
- * unified `codebase-index` prune mode.
+ * in-flight index guard (typed refusal + retryable INDEX_IN_PROGRESS), the
+ * unified `codebase-index` prune mode, file-backed WAL retry convergence after a
+ * mid-cleanup failure (STD-003), and the REPO_REGISTRY_SWEEP maintenance wiring.
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +16,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { SQLiteStore, createTestStore } from "../../storage/sqlite";
+import { DOMAIN_SCHEMAS } from "../../storage/domain-schema";
 import { IndexInProgressError, indexingRepos } from "../../codebase-index/services/indexing-cache";
 import {
 	cleanupRepoScope,
@@ -51,6 +53,20 @@ function noopVectorStore(): VectorStore {
 
 function countRows(db: SQLiteStore, sql: string, params: unknown[] = []): number {
 	return (db.db.prepare(sql).get(...params) as { c: number }).c;
+}
+
+/** Every database on the connection: the hot store, derived, and the four domain files. */
+const ALL_SCHEMAS = ["main", "derived", ...DOMAIN_SCHEMAS];
+
+/**
+ * Assert every database on the connection runs `journal_mode=wal` (STD-003):
+ * cross-file phase ordering is only observable on real WAL files.
+ */
+function assertAllWal(store: SQLiteStore): void {
+	for (const schema of ALL_SCHEMAS) {
+		const mode = store.db.pragma(`${schema}.journal_mode`, { simple: true }) as string;
+		expect(mode, `${schema} must run journal_mode=wal`).toBe("wal");
+	}
 }
 
 function insertQueueJob(db: SQLiteStore, kind: string, entityId: string, entityRepo: string): void {
@@ -342,6 +358,66 @@ describe("repo scope cleanup (TASK-019C)", () => {
 		}
 	});
 
+	it("file-backed WAL store: a mid-cleanup failure leaves partial state and a retry converges (STD-003)", async () => {
+		const dir = makeTempDir();
+		const db = new SQLiteStore(path.join(dir, "memory.db"));
+		try {
+			// STD-003: real separate WAL files, not `:memory:` (journal_mode=memory).
+			for (const file of ["memory.db", "codebase.db", "tasks.db", "standards.db", "kg.db", "observability.db"]) {
+				expect(fs.existsSync(path.join(dir, file))).toBe(true);
+			}
+			assertAllWal(db);
+
+			seedScope(db, REPO);
+			seedScope(db, OTHER);
+			const seeded = countRepoScope(db, REPO);
+			expect(seeded).toEqual(EXPECTED_SEEDED_COUNTS);
+
+			// Fail AFTER the early phases commit: the trigger aborts the phase-3
+			// exploration-evidence delete inside the observability.db file.
+			db.db.exec(
+				`CREATE TRIGGER observability.inject_cleanup_failure
+				 BEFORE DELETE ON exploration_evidence
+				 BEGIN
+					SELECT RAISE(ABORT, 'injected mid-cleanup failure');
+				 END`
+			);
+			await expect(cleanupRepoScope(db, { repo: REPO, owner: OWNER }, { chunkSize: 1 })).rejects.toThrow(
+				"injected mid-cleanup failure"
+			);
+
+			// Phase 1 (queue_jobs, memory.db) and phase 2 (derived codebase,
+			// codebase.db) committed on their own; exploration (observability.db),
+			// KG (kg.db) and the registry row remain for the retry.
+			const partial = countRepoScope(db, REPO);
+			expect(partial).toEqual({
+				...EXPECTED_SEEDED_COUNTS,
+				queue_jobs: 0,
+				codebase_references: 0,
+				codebase_symbols: 0,
+				codebase_files: 0
+			});
+			// The sibling scope is untouched throughout.
+			expect(countRepoScope(db, OTHER)).toEqual(EXPECTED_SEEDED_COUNTS);
+
+			// Retry on the same store removes the remaining phases; its counts
+			// equal what was left and the scope converges to zero everywhere.
+			db.db.exec("DROP TRIGGER observability.inject_cleanup_failure");
+			const retry = await cleanupRepoScope(db, { repo: REPO, owner: OWNER }, { chunkSize: 1 });
+			expect(retry.counts).toEqual(partial);
+			expect(retry.totalRows).toBe(totalCleanupRows(partial));
+			expect(countRepoScope(db, REPO)).toEqual(emptyCleanupCounts());
+
+			// Third run is a converged, idempotent no-op.
+			const third = await cleanupRepoScope(db, { repo: REPO, owner: OWNER }, { chunkSize: 1 });
+			expect(third.counts).toEqual(emptyCleanupCounts());
+			expect(third.totalRows).toBe(0);
+			expect(countRepoScope(db, OTHER)).toEqual(EXPECTED_SEEDED_COUNTS);
+		} finally {
+			db.close();
+		}
+	});
+
 	it("sweep prunes only missing-path scopes, respects maxRepos, and supports dry-run", async () => {
 		const db = await createTestStore();
 		try {
@@ -536,6 +612,41 @@ describe("repo scope cleanup (TASK-019C)", () => {
 		} finally {
 			indexingRepos.delete(REPO);
 			db.close();
+		}
+	});
+
+	it("REPO_REGISTRY_SWEEP=true wires the orphan repo sweep into runStartupMaintenance", async () => {
+		const prev = process.env.REPO_REGISTRY_SWEEP;
+		process.env.REPO_REGISTRY_SWEEP = "true";
+		vi.resetModules();
+		const db = await createTestStore();
+		const lockSpy = vi.spyOn(db, "withExclusiveWrite").mockImplementation(async (fn) => fn());
+		try {
+			// REPO_REGISTRY_SWEEP is bound at module load (envBool), so import the
+			// maintenance job AFTER dropping cached modules with the env set.
+			const { runStartupMaintenance } = await import("../../services/maintenance-job");
+			const goneRepo = "maint-sweep-gone";
+			seedScope(db, goneRepo);
+			const now = new Date().toISOString();
+			db.repoRegistry.upsert({
+				repo: goneRepo,
+				repoPath: path.join(makeTempDir(), "gone"),
+				owner: OWNER,
+				lastIndexedAt: now
+			});
+
+			const result = await runStartupMaintenance(db);
+			expect(result.skipped).toBe(false);
+			expect(result.prunedOrphanRepoScopes).toBe(1);
+			expect(result.prunedOrphanRepoRows).toBe(totalCleanupRows(EXPECTED_SEEDED_COUNTS));
+			expect(countRepoScope(db, goneRepo)).toEqual(emptyCleanupCounts());
+			expect(db.repoRegistry.getByRepo(goneRepo)).toBeNull();
+		} finally {
+			lockSpy.mockRestore();
+			db.close();
+			if (prev === undefined) delete process.env.REPO_REGISTRY_SWEEP;
+			else process.env.REPO_REGISTRY_SWEEP = prev;
+			vi.resetModules();
 		}
 	});
 });
