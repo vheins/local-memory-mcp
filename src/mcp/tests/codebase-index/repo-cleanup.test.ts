@@ -18,6 +18,8 @@ import path from "node:path";
 import { SQLiteStore, createTestStore } from "../../storage/sqlite";
 import { DOMAIN_SCHEMAS } from "../../storage/domain-schema";
 import { IndexInProgressError, indexingRepos } from "../../codebase-index/services/indexing-cache";
+import { createCodebaseIndexService } from "../../codebase-index/services/indexing-service";
+import { createMockParserPool } from "./indexing-service.shared.js";
 import {
 	cleanupRepoScope,
 	countRepoScope,
@@ -194,6 +196,8 @@ describe("repo scope cleanup (TASK-019C)", () => {
 
 			// Nothing was removed: identical counts on a second read.
 			expect(countRepoScope(db, REPO)).toEqual(EXPECTED_SEEDED_COUNTS);
+			// Dry-run does not claim the shared index guard.
+			expect(indexingRepos.has(REPO)).toBe(false);
 		} finally {
 			db.close();
 		}
@@ -385,6 +389,8 @@ describe("repo scope cleanup (TASK-019C)", () => {
 			await expect(cleanupRepoScope(db, { repo: REPO, owner: OWNER }, { chunkSize: 1 })).rejects.toThrow(
 				"injected mid-cleanup failure"
 			);
+			// The shared index guard is released on cleanup error.
+			expect(indexingRepos.has(REPO)).toBe(false);
 
 			// Phase 1 (queue_jobs, memory.db) and phase 2 (derived codebase,
 			// codebase.db) committed on their own; exploration (observability.db),
@@ -586,6 +592,53 @@ describe("repo scope cleanup (TASK-019C)", () => {
 			const result = await cleanupRepoScope(db, { repo: REPO, owner: OWNER });
 			expect(result.counts).toEqual(EXPECTED_SEEDED_COUNTS);
 			expect(countRepoScope(db, REPO)).toEqual(emptyCleanupCounts());
+		} finally {
+			indexingRepos.delete(REPO);
+			db.close();
+		}
+	});
+
+	it("holds the canonical repo key during an executed prune so an index started mid-cleanup is refused, then releases it", async () => {
+		const db = await createTestStore();
+		try {
+			seedScope(db, REPO);
+			const repoDir = makeTempDir();
+			fs.writeFileSync(path.join(repoDir, "index.ts"), "export const x = 1;\n");
+			const service = createCodebaseIndexService(db, createMockParserPool());
+
+			// chunkSize 1 yields between every batch, so after one event-loop turn
+			// the prune is mid-flight (first chunk committed, rest pending).
+			const prune = cleanupRepoScope(db, { repo: REPO, owner: OWNER }, { chunkSize: 1 });
+			let settled = false;
+			void prune.then(
+				() => {
+					settled = true;
+				},
+				() => {
+					settled = true;
+				}
+			);
+			await new Promise<void>((resolve) => setImmediate(resolve));
+			expect(settled).toBe(false);
+			expect(indexingRepos.has(REPO)).toBe(true);
+
+			// Index attempt between chunks is refused and writes no scope rows.
+			await expect(service.indexRepository(REPO, repoDir)).rejects.toThrow(IndexInProgressError);
+			expect(
+				countRows(db, "SELECT COUNT(*) AS c FROM derived.codebase_files WHERE repo = ? AND file_path = ?", [
+					REPO,
+					"index.ts"
+				])
+			).toBe(0);
+
+			await prune;
+			expect(indexingRepos.has(REPO)).toBe(false);
+			expect(countRepoScope(db, REPO)).toEqual(emptyCleanupCounts());
+
+			// A later index attempt for the same scope is not refused.
+			const indexed = await service.indexRepository(REPO, repoDir);
+			expect(indexed.totalFiles).toBeGreaterThan(0);
+			expect(indexingRepos.has(REPO)).toBe(false);
 		} finally {
 			indexingRepos.delete(REPO);
 			db.close();
