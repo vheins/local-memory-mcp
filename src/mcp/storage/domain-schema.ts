@@ -18,7 +18,6 @@ export const DOMAIN_SCHEMAS = ["tasks", "standards", "kg", "observability"] as c
 
 export type DomainSchema = (typeof DOMAIN_SCHEMAS)[number];
 
-
 /** Tables, indexes and FTS indexes of the `tasks` domain file. */
 export const TASKS_SCHEMA_DDL = `
 		CREATE TABLE IF NOT EXISTS tasks.tasks (
@@ -142,7 +141,6 @@ export const TASKS_SCHEMA_DDL = `
 
 		CREATE INDEX IF NOT EXISTS tasks.idx_task_comments_owner_repo ON task_comments(owner, repo);
 `;
-
 
 /** Tables, indexes and FTS indexes of the `standards` domain file. */
 export const STANDARDS_SCHEMA_DDL = `
@@ -274,7 +272,6 @@ export const STANDARDS_SCHEMA_TRIGGERS = `
 		END;
 `;
 
-
 /** Tables, indexes and FTS indexes of the `kg` domain file. */
 export const KG_SCHEMA_DDL = `
 		CREATE TABLE IF NOT EXISTS kg.entities (
@@ -380,7 +377,6 @@ export const KG_SCHEMA_TRIGGERS = `
 		END;
 `;
 
-
 /** Tables, indexes and FTS indexes of the `observability` domain file. */
 export const OBSERVABILITY_SCHEMA_DDL = `
 		CREATE TABLE IF NOT EXISTS observability.exploration_observations (
@@ -410,6 +406,8 @@ export const OBSERVABILITY_SCHEMA_DDL = `
 			UNIQUE (observation_id, file_path, symbol_id, start_line, end_line)
 		);
 
+		CREATE INDEX IF NOT EXISTS observability.idx_exploration_obs_repo ON exploration_observations(repo);
+
 		CREATE INDEX IF NOT EXISTS observability.idx_exploration_obs_scope_subject ON exploration_observations(owner, repo, subject);
 
 		CREATE INDEX IF NOT EXISTS observability.idx_exploration_obs_scope_task ON exploration_observations(owner, repo, task_id);
@@ -422,4 +420,3 @@ export const OBSERVABILITY_SCHEMA_DDL = `
 
 		CREATE INDEX IF NOT EXISTS observability.idx_exploration_obs_scope_freshness ON exploration_observations(owner, repo, freshness, confidence DESC);
 `;
-

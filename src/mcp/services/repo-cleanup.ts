@@ -206,16 +206,24 @@ export function countRepoScope(db: SQLiteStore, repo: string): RepoCleanupCounts
 }
 
 /**
- * Delete matching rows in `chunkSize` batches (each its own immediate
- * transaction + yield). The SQL must end with a `LIMIT ?` placeholder bound to
- * the chunk size (e.g. `DELETE ... WHERE rowid IN (SELECT rowid ... LIMIT ?)`).
+ * Delete matching rows in `chunkSize` batches using a rowid keyset cursor (each
+ * batch its own immediate transaction + yield). The SQL must select the next
+ * chunk with `rowid > ? ORDER BY rowid LIMIT ?` and end with `RETURNING rowid`;
+ * the helper binds `params`, then the cursor (last deleted rowid), then the
+ * chunk size. Advancing the cursor keeps later chunks from rescanning rows an
+ * earlier chunk already removed.
  */
 async function deleteInBatches(db: SQLiteStore, sql: string, params: unknown[], chunkSize: number): Promise<number> {
 	const limit = Math.max(1, chunkSize);
+	const stmt = db.db.prepare(sql);
+	let lastRowid = 0;
 	let deleted = 0;
 	for (;;) {
-		const changes = runImmediate(db, () => db.db.prepare(sql).run(...params, limit).changes);
+		const rows = runImmediate(db, () => stmt.all(...params, lastRowid, limit) as Array<{ rowid: number }>);
+		const changes = rows.length;
 		deleted += changes;
+		if (changes === 0) break;
+		lastRowid = rows.reduce((max, row) => (row.rowid > max ? row.rowid : max), lastRowid);
 		if (changes < limit) break;
 		await yieldToEventLoop();
 	}
@@ -223,18 +231,51 @@ async function deleteInBatches(db: SQLiteStore, sql: string, params: unknown[], 
 }
 
 /**
- * Delete every row of a rowid table scoped by `repo` in bounded batches.
+ * Delete every row of a rowid table scoped by `repo` in bounded keyset batches.
  * Callers must pick a table with an implicit `rowid` (not WITHOUT ROWID).
  */
 function deleteRepoRowsInBatches(db: SQLiteStore, table: string, repo: string, chunkSize: number): Promise<number> {
 	return deleteInBatches(
 		db,
 		`DELETE FROM ${table} WHERE rowid IN (
-			SELECT rowid FROM ${table} WHERE repo = ? LIMIT ?
-		)`,
+			SELECT t.rowid FROM ${table} t
+			WHERE t.repo = ? AND t.rowid > ? ORDER BY t.rowid LIMIT ?
+		) RETURNING rowid`,
 		[repo],
 		chunkSize
 	);
+}
+
+/**
+ * Delete every `kg_degrees` row of `repo` in bounded keyset batches.
+ *
+ * `kg_degrees` is WITHOUT ROWID, so the cursor is its primary-key `node`
+ * column instead of an implicit rowid; `node > ? ORDER BY node LIMIT ?` is
+ * served by the `(repo, node)` primary key.
+ */
+async function deleteDegreeRowsInBatches(db: SQLiteStore, repo: string, chunkSize: number): Promise<number> {
+	const limit = Math.max(1, chunkSize);
+	let cursor: string | null = null;
+	let deleted = 0;
+	for (;;) {
+		const keyset: string = cursor === null ? "" : "AND node > ?";
+		const sql: string = `DELETE FROM ${Q_TABLE_KG_DEGREES} WHERE repo = ? AND node IN (
+			SELECT node FROM ${Q_TABLE_KG_DEGREES}
+			WHERE repo = ? ${keyset} ORDER BY node LIMIT ?
+		) RETURNING node`;
+		const params: unknown[] = cursor === null ? [repo, repo, limit] : [repo, repo, cursor, limit];
+		const rows: Array<{ node: string }> = runImmediate(
+			db,
+			() => db.db.prepare(sql).all(...params) as Array<{ node: string }>
+		);
+		const changes = rows.length;
+		deleted += changes;
+		if (changes === 0) break;
+		cursor = rows.reduce((max, row) => (row.node > max ? row.node : max), "");
+		if (changes < limit) break;
+		await yieldToEventLoop();
+	}
+	return deleted;
 }
 
 /**
@@ -384,8 +425,9 @@ export async function cleanupRepoScope(
 		counts.queue_jobs = await deleteInBatches(
 			db,
 			`DELETE FROM ${TABLE_QUEUE_JOBS} WHERE rowid IN (
-				SELECT rowid FROM ${TABLE_QUEUE_JOBS} WHERE ${job.sql} LIMIT ?
-			)`,
+				SELECT q.rowid FROM ${TABLE_QUEUE_JOBS} q
+				WHERE ${job.sql} AND q.rowid > ? ORDER BY q.rowid LIMIT ?
+			) RETURNING rowid`,
 			job.params,
 			chunkSize
 		);
@@ -395,8 +437,9 @@ export async function cleanupRepoScope(
 		counts.codebase_references = await deleteInBatches(
 			db,
 			`DELETE FROM ${Q_TABLE_CODEBASE_REFERENCES} WHERE rowid IN (
-				SELECT rowid FROM ${Q_TABLE_CODEBASE_REFERENCES} WHERE repo = ? LIMIT ?
-			)`,
+				SELECT r.rowid FROM ${Q_TABLE_CODEBASE_REFERENCES} r
+				WHERE r.repo = ? AND r.rowid > ? ORDER BY r.rowid LIMIT ?
+			) RETURNING rowid`,
 			[repo],
 			chunkSize
 		);
@@ -404,8 +447,9 @@ export async function cleanupRepoScope(
 		counts.codebase_files = await deleteInBatches(
 			db,
 			`DELETE FROM ${Q_TABLE_CODEBASE_FILES} WHERE rowid IN (
-				SELECT rowid FROM ${Q_TABLE_CODEBASE_FILES} WHERE repo = ? LIMIT ?
-			)`,
+				SELECT f.rowid FROM ${Q_TABLE_CODEBASE_FILES} f
+				WHERE f.repo = ? AND f.rowid > ? ORDER BY f.rowid LIMIT ?
+			) RETURNING rowid`,
 			[repo],
 			chunkSize
 		);
@@ -419,8 +463,8 @@ export async function cleanupRepoScope(
 				WHERE ev.observation_id IN (
 					SELECT o.id FROM ${Q_TABLE_EXPLORATION_OBSERVATIONS} o WHERE o.repo = ?
 				)
-				LIMIT ?
-			)`,
+				AND ev.rowid > ? ORDER BY ev.rowid LIMIT ?
+			) RETURNING rowid`,
 			[repo],
 			chunkSize
 		);
@@ -429,7 +473,7 @@ export async function cleanupRepoScope(
 		// Phase 4 — KG graph (kg.db), batched in FK/trigger order: observations,
 		// relations (decrement trigger updates/cleans kg_degrees per deleted row),
 		// entities (FTS delete trigger), then leftover kg_degrees rows. kg_degrees is
-		// WITHOUT ROWID, so it batches by its (repo, node) key instead of rowid.
+		// WITHOUT ROWID, so it keysets on its (repo, node) key instead of rowid.
 		const countDegrees = (): number => {
 			const row = db.db.prepare(`SELECT COUNT(*) AS c FROM ${Q_TABLE_KG_DEGREES} WHERE repo = ?`).get(repo) as
 				{ c: number } | undefined;
@@ -439,14 +483,7 @@ export async function cleanupRepoScope(
 		const degreesBefore = countDegrees();
 		counts.kg_relations = await deleteRepoRowsInBatches(db, Q_TABLE_RELATIONS, repo, chunkSize);
 		counts.kg_entities = await deleteRepoRowsInBatches(db, Q_TABLE_ENTITIES, repo, chunkSize);
-		await deleteInBatches(
-			db,
-			`DELETE FROM ${Q_TABLE_KG_DEGREES} WHERE repo = ? AND node IN (
-				SELECT node FROM ${Q_TABLE_KG_DEGREES} WHERE repo = ? LIMIT ?
-			)`,
-			[repo, repo],
-			chunkSize
-		);
+		await deleteDegreeRowsInBatches(db, repo, chunkSize);
 		// Trigger-driven decrements already removed some degree rows; count every
 		// degree row actually removed in this phase, not just the explicit deletes.
 		counts.kg_degrees = degreesBefore - countDegrees();
