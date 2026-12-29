@@ -116,6 +116,11 @@ export const Q_TABLE_KG_DEGREES = `${DOMAIN_SCHEMA_KG}.kg_degrees`;
 export const Q_TABLE_ENTITY_NAMES_FTS = `${DOMAIN_SCHEMA_KG}.entity_names_fts`;
 export const Q_TABLE_EXPLORATION_OBSERVATIONS = `${DOMAIN_SCHEMA_OBSERVABILITY}.exploration_observations`;
 export const Q_TABLE_EXPLORATION_EVIDENCE = `${DOMAIN_SCHEMA_OBSERVABILITY}.exploration_evidence`;
+export const TABLE_QUEUE_JOBS = "queue_jobs";
+export const Q_TABLE_CODEBASE_FILES = `${DERIVED_SCHEMA}.codebase_files`;
+export const Q_TABLE_CODEBASE_SYMBOLS = `${DERIVED_SCHEMA}.codebase_symbols`;
+export const Q_TABLE_CODEBASE_REFERENCES = `${DERIVED_SCHEMA}.codebase_references`;
+export const Q_TABLE_REPO_REGISTRY = `${DERIVED_SCHEMA}.repo_registry`;
 
 // ── Time (ms) — TTL building blocks (single source) ─────────────────────
 // Declared before RECENCY_HALF_LIFE_MS so derived constants can reference
@@ -622,6 +627,20 @@ export const CODE_GRAPH_MAX_NODES = 240;
 // this many lines; `truncated` flags when the file was longer. Env-overridable
 // so the truncation test can use a tiny cap.
 export const FILE_CONTENT_MAX_LINES = envInt("FILE_CONTENT_MAX_LINES", 2000);
+
+// ── Repo scope prune + persisted repo registry (TASK-019C) ────────────────
+// Rows deleted per BEGIN IMMEDIATE when pruning a repo scope across the derived,
+// observability and KG tables. Bounds each write-lock hold (the loop yields to
+// the event loop between chunks) while keeping the per-run total unbounded so an
+// explicit prune completes in one call.
+export const REPO_CLEANUP_CHUNK_SIZE = envInt("REPO_CLEANUP_CHUNK_SIZE", 2_000);
+// Opt-in gate for the startup maintenance sweep that prunes registry-recorded
+// repo scopes whose directory no longer exists. DEFAULT OFF: a temporarily
+// unmounted path must never silently lose its index unless the operator opted in.
+export const REPO_REGISTRY_SWEEP = envBool("REPO_REGISTRY_SWEEP", false);
+// Per-run cap for the orphan repo-scope sweep — a large backlog converges across
+// successive maintenance cycles instead of holding one startup.
+export const REPO_REGISTRY_SWEEP_MAX_REPOS = envInt("REPO_REGISTRY_SWEEP_MAX_REPOS", 10);
 
 // ── TS semantic-signature enrichment (issue #89, TASK-015) ─────────────────
 // The optional two-phase enrichment pass runs the TypeScript compiler API over

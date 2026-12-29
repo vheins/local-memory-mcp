@@ -12,7 +12,12 @@ import { z } from "zod";
 import type { McpResponse } from "../utils/mcp-response";
 import { SQLiteStore } from "../storage/sqlite";
 import { VectorStore } from "../types";
-import { handleCodebaseIndexRepository, handleCodebaseIndexStatus } from "./codebase-index";
+import {
+	handleCodebaseIndexPrune,
+	handleCodebaseIndexRegistry,
+	handleCodebaseIndexRepository,
+	handleCodebaseIndexStatus
+} from "./codebase-index";
 import { getCodebaseParserPool } from "../codebase-index/parser/singleton";
 import { logger } from "../utils/logger";
 import { CodebaseIndexSchema } from "./schemas/codebase-index";
@@ -22,7 +27,7 @@ import { createMcpResponse } from "../utils/mcp-response";
 export { CodebaseIndexSchema };
 export type CodebaseIndexInput = z.infer<typeof CodebaseIndexSchema>;
 
-type CodebaseIndexMode = "index" | "status";
+type CodebaseIndexMode = "index" | "status" | "prune" | "registry";
 
 // ═══════════════════════════════════════════════════════════════════════════
 // MODE INFERENCE
@@ -32,10 +37,14 @@ type CodebaseIndexMode = "index" | "status";
  * Determine which mode to run based on the provided parameters.
  *
  * ADR-005 auto-infer rules:
- * 1. `repoPath` + `repo` → INDEX (trigger tree-sitter scan)
- * 2. `repo` saja          → STATUS (check freshness + count)
+ * 0. `action:"prune"`    → PRUNE (remove one repo scope)
+ * 1. `action:"registry"` → REGISTRY (persisted repo registry diagnostics)
+ * 2. `repoPath` + `repo` → INDEX (trigger tree-sitter scan)
+ * 3. `repo` saja          → STATUS (check freshness + count)
  */
 function inferMode(params: CodebaseIndexInput): CodebaseIndexMode {
+	if (params.action === "prune") return "prune";
+	if (params.action === "registry") return "registry";
 	if (params.repoPath) return "index";
 	return "status";
 }
@@ -95,5 +104,11 @@ export async function handleCodebaseIndex(
 		}
 		case "status":
 			return handleCodebaseIndexStatus(params, db, vectors);
+		case "prune":
+			// Deliberately independent of the indexing capability: pruning a
+			// scope only needs SQLite and must work in the minimal profile.
+			return handleCodebaseIndexPrune(params, db);
+		case "registry":
+			return handleCodebaseIndexRegistry(db);
 	}
 }

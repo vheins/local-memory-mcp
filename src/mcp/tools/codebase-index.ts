@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
-import { IndexRepoSchema, IndexStatusSchema } from "./schemas/index";
+import { CodebaseIndexSchema, IndexRepoSchema, IndexStatusSchema } from "./schemas/index";
+import { cleanupRepoScope } from "../services/repo-cleanup";
+import { diagnoseRepoRegistry } from "../codebase-index/services/repo-registry";
 import { SQLiteStore } from "../storage/sqlite";
 import { VectorStore } from "../types";
 import { createMcpResponse, McpResponse } from "../utils/mcp-response";
@@ -114,6 +116,57 @@ export async function handleCodebaseIndexRepository(
 			retryable: true
 		});
 	}
+}
+
+export async function handleCodebaseIndexPrune(params: Record<string, unknown>, db: SQLiteStore): Promise<McpResponse> {
+	const validated = CodebaseIndexSchema.parse(params);
+	const repo = validated.repo.trim();
+	const dryRun = validated.dryRun === true;
+
+	// Hold the exclusive write lock so an index run cannot recreate rows
+	// mid-phase while the cleanup yields between batches. The lock is reentrant
+	// (maintenance sweep already holds it when calling the cleanup service).
+	const result = await db.withExclusiveWrite(() => cleanupRepoScope(db, { repo, owner: validated.owner }, { dryRun }));
+
+	const lines: string[] = [];
+	lines.push(`## Repo Scope Prune: ${result.repo}${result.dryRun ? " (dry run — nothing deleted)" : ""}`);
+	lines.push("");
+	lines.push(`Rows ${result.dryRun ? "matched" : "deleted"}: ${result.totalRows}`);
+	for (const [table, count] of Object.entries(result.counts)) {
+		lines.push(`- ${table}: ${count}`);
+	}
+	lines.push("");
+	lines.push(result.vacuumGuidance);
+
+	const summary = `Repo scope ${result.repo}: ${result.totalRows} row(s) ${result.dryRun ? "would be removed (dry run)" : "removed"}.`;
+	return createMcpResponse(result, summary, { includeJson: true, contentSummary: lines.join("\n") });
+}
+
+export function handleCodebaseIndexRegistry(db: SQLiteStore): McpResponse {
+	const diagnostics = diagnoseRepoRegistry(db);
+	const lines: string[] = [`## Repo Registry (${diagnostics.repos.length} registered)`, ""];
+
+	for (const entry of diagnostics.repos) {
+		const flags: string[] = [];
+		if (!entry.pathExists) flags.push("MISSING_PATH");
+		if (entry.duplicateOf.length > 0) flags.push(`DUPLICATE_OF:${entry.duplicateOf.join(",")}`);
+		lines.push(`- ${entry.repo} → ${entry.repoPath}${flags.length > 0 ? ` [${flags.join("; ")}]` : ""}`);
+	}
+	if (diagnostics.missingPaths.length > 0) {
+		lines.push("", `Missing paths: ${diagnostics.missingPaths.join(", ")}`);
+	}
+	if (diagnostics.duplicateScopes.length > 0) {
+		lines.push(
+			"",
+			`Duplicate scopes: ${diagnostics.duplicateScopes.map((group) => `${group.repos.join(" = ")} (${group.key})`).join("; ")}`
+		);
+	}
+	if (diagnostics.unregisteredScopes.length > 0) {
+		lines.push("", `Unregistered scopes: ${diagnostics.unregisteredScopes.join(", ")}`);
+	}
+
+	const summary = `Repo registry: ${diagnostics.repos.length} registered, ${diagnostics.missingPaths.length} missing path(s), ${diagnostics.duplicateScopes.length} duplicate scope(s).`;
+	return createMcpResponse(diagnostics, summary, { includeJson: true, contentSummary: lines.join("\n") });
 }
 
 export async function handleCodebaseIndexStatus(

@@ -33,6 +33,7 @@ import { applyRenames, cleanStaleFiles, type IndexProgress, type IndexFileError 
 import type { IndexStatus } from "./indexing-staleness";
 import { emitProgress, runParsePipeline } from "./parse-pipeline";
 import { resolveCanonicalRepoIdentity } from "../../utils/repo-identity";
+import { recordIndexedRepo } from "./repo-registry";
 
 // ── Module-level indexing guard (shared instance) ──────────────────────
 
@@ -244,6 +245,16 @@ export async function performIndexRepository(
 		const dbWriteErrors =
 			pipeline.dbWriteErrors +
 			(await cleanStaleFiles({ db, repo: effectiveRepo, owner: options.owner, batchSize, options }, stalePaths));
+
+		// Persist the scope in the durable repo registry (TASK-019C) so missing
+		// paths and duplicate canonical scopes are detectable after restart.
+		// Never throws — a registry failure must not fail the index run.
+		recordIndexedRepo(db, {
+			repo: effectiveRepo,
+			repoPath: effectiveRepoPath,
+			owner: options.owner,
+			identity
+		});
 
 		// ── Build final report ───────────────────────────────
 		const durationMs = Math.round(performance.now() - startTime);

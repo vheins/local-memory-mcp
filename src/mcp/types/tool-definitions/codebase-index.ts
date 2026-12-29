@@ -26,13 +26,17 @@ export const CODEBASE_INDEX_TOOL_DEFINITIONS = [
 		description:
 			"Unified tool for codebase index management. " +
 			"Auto-infers mode from params: " +
+			'`action:"prune"` → remove one repo scope (repo required; dryRun:true previews per-table counts without deleting; ' +
+			"deletes derived codebase rows + FTS + codebase queue jobs + exploration observations/evidence + KG rows + registry row, " +
+			"preserves memories/tasks/standards; idempotent); " +
+			'`action:"registry"` → persisted repo registry with missing-path and duplicate-canonical-scope diagnostics; ' +
 			"`repoPath` + `repo` → index (tree-sitter scan, replaces index_repository); " +
 			"`repo` saja (tanpa repoPath) → status (freshness + runtime capability state); " +
 			"`warmup:true` explicitly initializes the index engine.",
 		annotations: {
 			readOnlyHint: false,
 			idempotentHint: true,
-			destructiveHint: false,
+			destructiveHint: true,
 			openWorldHint: false
 		},
 		inputSchema: inputSchemaFromSchema(CodebaseIndexSchema, { required: ["repo"] })

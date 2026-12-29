@@ -17,6 +17,8 @@ Use MCP codebase index tools in this order:
    - `codebase-read(filePath, owner, repo)` — all symbols in a file, returns start_line / end_line (replaces `get_file_symbols`)
    - `codebase-read(depth?, owner, repo)` — directory tree, language breakdown (replaces `get_architecture`)
    - `codebase-read(action:"duplicates", repo, repoPath)` — duplicate-body report for the indexed repository
+   - `codebase-index(action:"prune", repo, owner?, dryRun?)` — remove one repo scope (dryRun:true previews per-table counts; preserves memories/tasks/standards; idempotent)
+   - `codebase-index(action:"registry", repo, owner?)` — persisted repo registry with missing-path and duplicate-canonical-scope diagnostics
 
    **`query` with one term vs spaces**: a single term traces symbols by name; a multi-word `query` runs natural language search. Use the single term when you know (part of) the symbol name, the multi-word query for questions like "find the function that handles authentication tokens".
 

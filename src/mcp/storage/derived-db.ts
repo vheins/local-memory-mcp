@@ -214,6 +214,17 @@ export function initDerivedSchema(db: Database.Database): void {
 			model_version INTEGER
 		);
 
+		CREATE TABLE IF NOT EXISTS ${DERIVED_SCHEMA}.repo_registry (
+			repo TEXT PRIMARY KEY,
+			owner TEXT NOT NULL DEFAULT '',
+			repo_path TEXT NOT NULL,
+			last_indexed_at TEXT,
+			canonical_git_root TEXT,
+			git_remote TEXT,
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+
 		CREATE UNIQUE INDEX IF NOT EXISTS ${DERIVED_SCHEMA}.idx_codebase_files_repo_path ON codebase_files(repo, file_path);
 		CREATE INDEX IF NOT EXISTS ${DERIVED_SCHEMA}.idx_codebase_files_repo_indexed ON codebase_files(repo, last_indexed_at);
 		CREATE INDEX IF NOT EXISTS ${DERIVED_SCHEMA}.idx_cs_repo_name ON codebase_symbols(repo, name);
@@ -226,6 +237,8 @@ export function initDerivedSchema(db: Database.Database): void {
 		CREATE INDEX IF NOT EXISTS ${DERIVED_SCHEMA}.idx_symbols_name_lower ON codebase_symbols(LOWER(name), repo, kind);
 		CREATE INDEX IF NOT EXISTS ${DERIVED_SCHEMA}.idx_refs_repo_symbol ON codebase_references(repo, symbol_name);
 		CREATE INDEX IF NOT EXISTS ${DERIVED_SCHEMA}.idx_refs_repo_file ON codebase_references(repo, caller_file);
+		CREATE INDEX IF NOT EXISTS ${DERIVED_SCHEMA}.idx_repo_registry_path ON repo_registry(repo_path);
+		CREATE INDEX IF NOT EXISTS ${DERIVED_SCHEMA}.idx_repo_registry_canonical ON repo_registry(canonical_git_root);
 
 		CREATE VIRTUAL TABLE IF NOT EXISTS ${DERIVED_SCHEMA}.${FTS_TABLE} USING fts5(
 			name, doc_comment, signature,

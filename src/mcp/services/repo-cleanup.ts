@@ -1,0 +1,436 @@
+/**
+ * Repo scope cleanup (TASK-019C).
+ *
+ * Removes every row belonging to ONE repository scope without manual SQL:
+ * pending codebase embedding/KG jobs, the derived codebase index (references,
+ * symbols, files — the symbols FTS index is kept in sync by its delete
+ * trigger), exploration observations + evidence, the KG graph (observations,
+ * relations, entities, kg_degrees) and the persisted repo_registry row.
+ * Durable knowledge (memories, tasks, standards, handoffs, claims) is preserved.
+ *
+ * Cross-file safety (MEM-132): the tables live in several physical SQLite
+ * files (`memory.db`, `codebase.db`, `observability.db`, `kg.db`) and WAL
+ * transactions spanning files are NOT atomic, so the cleanup runs in ordered
+ * phases — queue_jobs first (no stale job can re-embed a deleted scope), then
+ * each file group in its own transaction, registry last. Every phase is
+ * idempotent, so a retry after a mid-way failure converges.
+ *
+ * Bounded batches: derived/queue deletes run in `chunkSize`-row transactions
+ * with an event-loop yield between them, so a large prune never freezes the
+ * process or stretches one write-lock hold past the proper-lockfile heartbeat.
+ */
+import type { SQLiteStore } from "../storage/sqlite";
+import { runWithSqliteWriteRetry } from "../storage/base";
+import {
+	Q_TABLE_CODEBASE_FILES,
+	Q_TABLE_CODEBASE_REFERENCES,
+	Q_TABLE_CODEBASE_SYMBOLS,
+	Q_TABLE_ENTITIES,
+	Q_TABLE_EXPLORATION_EVIDENCE,
+	Q_TABLE_EXPLORATION_OBSERVATIONS,
+	Q_TABLE_KG_DEGREES,
+	Q_TABLE_OBSERVATIONS,
+	Q_TABLE_RELATIONS,
+	Q_TABLE_REPO_REGISTRY,
+	REPO_CLEANUP_CHUNK_SIZE,
+	REPO_REGISTRY_SWEEP_MAX_REPOS,
+	TABLE_QUEUE_JOBS
+} from "../utils/constants";
+import { logger } from "../utils/logger";
+import { diagnoseRepoRegistry } from "../codebase-index/services/repo-registry";
+
+/** `queue_jobs.entity_kind` used for codebase file jobs (see embedding-queue/enqueue.ts). */
+const CODEBASE_JOB_ENTITY_KIND = "codebase_symbol";
+
+/** Per-table row counts for a repo scope, keyed by table name. */
+export interface RepoCleanupCounts {
+	queue_jobs: number;
+	codebase_references: number;
+	codebase_symbols: number;
+	codebase_files: number;
+	exploration_evidence: number;
+	exploration_observations: number;
+	kg_observations: number;
+	kg_relations: number;
+	kg_entities: number;
+	kg_degrees: number;
+	repo_registry: number;
+}
+
+/** Scope + mode for {@link cleanupRepoScope}. */
+export interface RepoCleanupScope {
+	/** Canonical repo name — the deletion key across every table that carries `repo`. */
+	repo: string;
+	/** Scope owner (recorded/echoed; repo tables are not split by owner). */
+	owner?: string;
+}
+
+/** Options for {@link cleanupRepoScope}. */
+export interface RepoCleanupOptions {
+	/** When true, count matching rows and delete nothing (default false). */
+	dryRun?: boolean;
+	/** Rows deleted per transaction batch (default REPO_CLEANUP_CHUNK_SIZE). */
+	chunkSize?: number;
+}
+
+/** Result of a dry-run or executed repo scope cleanup. */
+export interface RepoCleanupResult {
+	repo: string;
+	owner: string;
+	dryRun: boolean;
+	/** Rows matched (dry-run) or actually removed (executed), per table. */
+	counts: RepoCleanupCounts;
+	totalRows: number;
+	/** Operator guidance for reclaiming freed SQLite pages. */
+	vacuumGuidance: string;
+}
+
+/** Result of {@link sweepOrphanedRepoScopes}. */
+export interface OrphanRepoSweepResult {
+	/** Registry rows inspected. */
+	scanned: number;
+	/** Every registry repo whose recorded path is missing. */
+	missingPaths: string[];
+	/** Missing-path repos acted on this run (bounded by maxRepos). */
+	processed: string[];
+	/** Missing-path repos left for a later run. */
+	remaining: number;
+	dryRun: boolean;
+	counts: RepoCleanupCounts;
+	totalRows: number;
+	errors: Array<{ repo: string; error: string }>;
+}
+
+/** Options for {@link sweepOrphanedRepoScopes}. */
+export interface OrphanRepoSweepOptions {
+	dryRun?: boolean;
+	/** Max orphaned repo scopes handled per run (default REPO_REGISTRY_SWEEP_MAX_REPOS). */
+	maxRepos?: number;
+	chunkSize?: number;
+}
+
+/** A fresh all-zero counts object. */
+export function emptyCleanupCounts(): RepoCleanupCounts {
+	return {
+		queue_jobs: 0,
+		codebase_references: 0,
+		codebase_symbols: 0,
+		codebase_files: 0,
+		exploration_evidence: 0,
+		exploration_observations: 0,
+		kg_observations: 0,
+		kg_relations: 0,
+		kg_entities: 0,
+		kg_degrees: 0,
+		repo_registry: 0
+	};
+}
+
+/** Add `delta` into `target` in place and return `target`. */
+export function addCleanupCounts(target: RepoCleanupCounts, delta: RepoCleanupCounts): RepoCleanupCounts {
+	target.queue_jobs += delta.queue_jobs;
+	target.codebase_references += delta.codebase_references;
+	target.codebase_symbols += delta.codebase_symbols;
+	target.codebase_files += delta.codebase_files;
+	target.exploration_evidence += delta.exploration_evidence;
+	target.exploration_observations += delta.exploration_observations;
+	target.kg_observations += delta.kg_observations;
+	target.kg_relations += delta.kg_relations;
+	target.kg_entities += delta.kg_entities;
+	target.kg_degrees += delta.kg_degrees;
+	target.repo_registry += delta.repo_registry;
+	return target;
+}
+
+/** Sum every per-table count. */
+export function totalCleanupRows(counts: RepoCleanupCounts): number {
+	return Object.values(counts).reduce((sum, value) => sum + value, 0);
+}
+
+/** Yield to the event loop so lock heartbeats and sibling requests are not starved. */
+function yieldToEventLoop(): Promise<void> {
+	return new Promise<void>((resolve) => setImmediate(resolve));
+}
+
+/** Run a synchronous transaction in its own BEGIN IMMEDIATE with transient lock retries. */
+function runImmediate<T>(db: SQLiteStore, fn: () => T): T {
+	return runWithSqliteWriteRetry(() => db.db.transaction(fn).immediate());
+}
+
+/** Escape LIKE metacharacters so a repo name is matched literally. */
+function escapeLike(value: string): string {
+	return value.replace(/[\\%_]/g, "\\$&");
+}
+
+/** SQL predicate + params matching every codebase queue job of `repo`. */
+function codebaseJobWhere(repo: string): { sql: string; params: unknown[] } {
+	return {
+		sql: "entity_kind = ? AND (entity_repo = ? OR entity_id LIKE ? ESCAPE '\\')",
+		params: [CODEBASE_JOB_ENTITY_KIND, repo, `${escapeLike(repo)}::%`]
+	};
+}
+
+/** Count every row belonging to `repo` across all cleaned tables. */
+export function countRepoScope(db: SQLiteStore, repo: string): RepoCleanupCounts {
+	const count = (sql: string, params: unknown[]): number =>
+		(db.db.prepare(sql).get(...params) as { c: number } | undefined)?.c ?? 0;
+	const job = codebaseJobWhere(repo);
+
+	return {
+		queue_jobs: count(`SELECT COUNT(*) AS c FROM ${TABLE_QUEUE_JOBS} WHERE ${job.sql}`, job.params),
+		codebase_references: count(`SELECT COUNT(*) AS c FROM ${Q_TABLE_CODEBASE_REFERENCES} WHERE repo = ?`, [repo]),
+		codebase_symbols: count(`SELECT COUNT(*) AS c FROM ${Q_TABLE_CODEBASE_SYMBOLS} WHERE repo = ?`, [repo]),
+		codebase_files: count(`SELECT COUNT(*) AS c FROM ${Q_TABLE_CODEBASE_FILES} WHERE repo = ?`, [repo]),
+		exploration_evidence: count(
+			`SELECT COUNT(*) AS c FROM ${Q_TABLE_EXPLORATION_EVIDENCE}
+			 WHERE observation_id IN (SELECT id FROM ${Q_TABLE_EXPLORATION_OBSERVATIONS} WHERE repo = ?)`,
+			[repo]
+		),
+		exploration_observations: count(`SELECT COUNT(*) AS c FROM ${Q_TABLE_EXPLORATION_OBSERVATIONS} WHERE repo = ?`, [
+			repo
+		]),
+		kg_observations: count(`SELECT COUNT(*) AS c FROM ${Q_TABLE_OBSERVATIONS} WHERE repo = ?`, [repo]),
+		kg_relations: count(`SELECT COUNT(*) AS c FROM ${Q_TABLE_RELATIONS} WHERE repo = ?`, [repo]),
+		kg_entities: count(`SELECT COUNT(*) AS c FROM ${Q_TABLE_ENTITIES} WHERE repo = ?`, [repo]),
+		kg_degrees: count(`SELECT COUNT(*) AS c FROM ${Q_TABLE_KG_DEGREES} WHERE repo = ?`, [repo]),
+		repo_registry: count(`SELECT COUNT(*) AS c FROM ${Q_TABLE_REPO_REGISTRY} WHERE repo = ?`, [repo])
+	};
+}
+
+/**
+ * Delete matching rows in `chunkSize` batches (each its own immediate
+ * transaction + yield). The SQL must end with a `LIMIT ?` placeholder bound to
+ * the chunk size (e.g. `DELETE ... WHERE rowid IN (SELECT rowid ... LIMIT ?)`).
+ */
+async function deleteInBatches(db: SQLiteStore, sql: string, params: unknown[], chunkSize: number): Promise<number> {
+	const limit = Math.max(1, chunkSize);
+	let deleted = 0;
+	for (;;) {
+		const changes = runImmediate(db, () => db.db.prepare(sql).run(...params, limit).changes);
+		deleted += changes;
+		if (changes < limit) break;
+		await yieldToEventLoop();
+	}
+	return deleted;
+}
+
+/**
+ * Delete all symbols of `repo`, deepest-first, in bounded batches.
+ *
+ * `codebase_symbols.parent_symbol_id` is a self-FK: deleting a parent while a
+ * child row still exists violates it immediately. Each batch only deletes rows
+ * with no remaining child, so the FK holds at every statement boundary without
+ * disabling enforcement; successive passes peel deeper levels until none remain.
+ */
+async function deleteSymbolsInBatches(db: SQLiteStore, repo: string, chunkSize: number): Promise<number> {
+	const limit = Math.max(1, chunkSize);
+	const sql = `DELETE FROM ${Q_TABLE_CODEBASE_SYMBOLS} WHERE rowid IN (
+		SELECT s.rowid FROM ${Q_TABLE_CODEBASE_SYMBOLS} s
+		WHERE s.repo = ? AND NOT EXISTS (
+			SELECT 1 FROM ${Q_TABLE_CODEBASE_SYMBOLS} c WHERE c.parent_symbol_id = s.id
+		)
+		LIMIT ?
+	)`;
+	let deleted = 0;
+	for (;;) {
+		const changes = runImmediate(db, () => db.db.prepare(sql).run(repo, limit).changes);
+		deleted += changes;
+		if (changes === 0) break;
+		await yieldToEventLoop();
+	}
+	return deleted;
+}
+
+/**
+ * Build operator VACUUM guidance for the files the cleanup touched.
+ * Only file-backed paths are listed (an in-memory store has nothing to reclaim).
+ */
+export function buildRepoCleanupVacuumGuidance(db: SQLiteStore, totalRows: number, dryRun = false): string {
+	if (totalRows === 0) return "No rows matched this repo scope; nothing to delete or vacuum.";
+	const paths = new Set<string>();
+	const add = (candidate: string | null | undefined): void => {
+		if (candidate && candidate !== ":memory:") paths.add(candidate);
+	};
+	add(db.getDerivedDbPath());
+	add(db.getDbPath());
+	const domains = db.getDomainDbPaths();
+	if (domains) {
+		add(domains.kg);
+		add(domains.observability);
+	}
+	const lead = dryRun
+		? "Dry run: nothing was deleted. If executed, deleted rows free pages into SQLite's freelist."
+		: "Deleted rows free pages into SQLite's freelist; the files do not shrink automatically.";
+	const reclaim =
+		paths.size > 0
+			? `Reclaim space with the server stopped: restart with VACUUM_ON_STARTUP=true or run: ${[...paths]
+					.map((p) => `sqlite3 "${p}" 'VACUUM;'`)
+					.join(" && ")}.`
+			: "Reclaim space on a file-backed store with VACUUM_ON_STARTUP=true or sqlite3 '<db>' 'VACUUM;'.";
+	return `${lead} ${reclaim} Bounded incremental vacuum also runs in the maintenance sweep when auto_vacuum=INCREMENTAL.`;
+}
+
+/**
+ * Remove (or dry-run count) every row of one repo scope.
+ *
+ * Callers that mutate should hold the store's exclusive write lock
+ * (`db.withExclusiveWrite`) so a concurrent indexer cannot recreate rows
+ * mid-phase; the maintenance sweep already runs inside that lock.
+ */
+export async function cleanupRepoScope(
+	db: SQLiteStore,
+	scope: RepoCleanupScope,
+	options: RepoCleanupOptions = {}
+): Promise<RepoCleanupResult> {
+	const repo = scope.repo.trim();
+	if (!repo) throw new Error("cleanupRepoScope requires a non-empty repo");
+	const owner = (scope.owner ?? "").trim();
+	const dryRun = options.dryRun === true;
+	const chunkSize = Math.max(1, options.chunkSize ?? REPO_CLEANUP_CHUNK_SIZE);
+
+	if (dryRun) {
+		const counts = countRepoScope(db, repo);
+		const totalRows = totalCleanupRows(counts);
+		return {
+			repo,
+			owner,
+			dryRun: true,
+			counts,
+			totalRows,
+			vacuumGuidance: buildRepoCleanupVacuumGuidance(db, totalRows, true)
+		};
+	}
+
+	const counts = emptyCleanupCounts();
+
+	// Phase 1 — `queue_jobs` (memory.db) FIRST: no pending job can re-embed or
+	// re-extract KG rows for a scope that is about to disappear.
+	const job = codebaseJobWhere(repo);
+	counts.queue_jobs = await deleteInBatches(
+		db,
+		`DELETE FROM ${TABLE_QUEUE_JOBS} WHERE rowid IN (
+			SELECT rowid FROM ${TABLE_QUEUE_JOBS} WHERE ${job.sql} LIMIT ?
+		)`,
+		job.params,
+		chunkSize
+	);
+
+	// Phase 2 — derived codebase index (codebase.db). References and symbols
+	// before files; the FTS delete trigger keeps codebase_symbols_fts in sync.
+	counts.codebase_references = await deleteInBatches(
+		db,
+		`DELETE FROM ${Q_TABLE_CODEBASE_REFERENCES} WHERE rowid IN (
+			SELECT rowid FROM ${Q_TABLE_CODEBASE_REFERENCES} WHERE repo = ? LIMIT ?
+		)`,
+		[repo],
+		chunkSize
+	);
+	counts.codebase_symbols = await deleteSymbolsInBatches(db, repo, chunkSize);
+	counts.codebase_files = await deleteInBatches(
+		db,
+		`DELETE FROM ${Q_TABLE_CODEBASE_FILES} WHERE rowid IN (
+			SELECT rowid FROM ${Q_TABLE_CODEBASE_FILES} WHERE repo = ? LIMIT ?
+		)`,
+		[repo],
+		chunkSize
+	);
+
+	// Phase 3 — exploration observations + evidence (observability.db), one transaction.
+	const exploration = runImmediate(db, () => {
+		const evidence = db.db
+			.prepare(
+				`DELETE FROM ${Q_TABLE_EXPLORATION_EVIDENCE}
+				 WHERE observation_id IN (SELECT id FROM ${Q_TABLE_EXPLORATION_OBSERVATIONS} WHERE repo = ?)`
+			)
+			.run(repo).changes;
+		const observations = db.db
+			.prepare(`DELETE FROM ${Q_TABLE_EXPLORATION_OBSERVATIONS} WHERE repo = ?`)
+			.run(repo).changes;
+		return { evidence, observations };
+	});
+	counts.exploration_evidence = exploration.evidence;
+	counts.exploration_observations = exploration.observations;
+
+	// Phase 4 — KG graph (kg.db), one transaction. Deleting relations fires the
+	// kg_degrees decrement trigger; the explicit degree delete clears leftovers.
+	const kg = runImmediate(db, () => {
+		const degreesBefore =
+			(db.db.prepare(`SELECT COUNT(*) AS c FROM ${Q_TABLE_KG_DEGREES} WHERE repo = ?`).get(repo) as { c: number })?.c ??
+			0;
+		const observations = db.db.prepare(`DELETE FROM ${Q_TABLE_OBSERVATIONS} WHERE repo = ?`).run(repo).changes;
+		const relations = db.db.prepare(`DELETE FROM ${Q_TABLE_RELATIONS} WHERE repo = ?`).run(repo).changes;
+		const entities = db.db.prepare(`DELETE FROM ${Q_TABLE_ENTITIES} WHERE repo = ?`).run(repo).changes;
+		db.db.prepare(`DELETE FROM ${Q_TABLE_KG_DEGREES} WHERE repo = ?`).run(repo);
+		return { observations, relations, entities, degrees: degreesBefore };
+	});
+	counts.kg_observations = kg.observations;
+	counts.kg_relations = kg.relations;
+	counts.kg_entities = kg.entities;
+	counts.kg_degrees = kg.degrees;
+
+	// Phase 5 — registry row last: while it exists, diagnostics still flag the
+	// scope if an earlier phase failed and the caller retries.
+	counts.repo_registry = runImmediate(
+		db,
+		() => db.db.prepare(`DELETE FROM ${Q_TABLE_REPO_REGISTRY} WHERE repo = ?`).run(repo).changes
+	);
+
+	const totalRows = totalCleanupRows(counts);
+	return {
+		repo,
+		owner,
+		dryRun: false,
+		counts,
+		totalRows,
+		vacuumGuidance: buildRepoCleanupVacuumGuidance(db, totalRows)
+	};
+}
+
+/**
+ * Bounded sweep over registry-recorded repo scopes whose path no longer
+ * exists, pruning each through {@link cleanupRepoScope}.
+ *
+ * Never throws per repo: a failure is logged and reported in `errors`, and the
+ * remaining repos still run. The caller owns the write lock (maintenance runs
+ * this inside `withExclusiveWrite`).
+ */
+export async function sweepOrphanedRepoScopes(
+	db: SQLiteStore,
+	options: OrphanRepoSweepOptions = {}
+): Promise<OrphanRepoSweepResult> {
+	const dryRun = options.dryRun === true;
+	const maxRepos = Math.max(1, options.maxRepos ?? REPO_REGISTRY_SWEEP_MAX_REPOS);
+	const diagnostics = diagnoseRepoRegistry(db);
+	const targets = diagnostics.missingPaths.slice(0, maxRepos);
+	const totals = emptyCleanupCounts();
+	const processed: string[] = [];
+	const errors: Array<{ repo: string; error: string }> = [];
+
+	for (const repo of targets) {
+		const entry = diagnostics.repos.find((candidate) => candidate.repo === repo);
+		try {
+			const result = await cleanupRepoScope(
+				db,
+				{ repo, owner: entry?.owner },
+				{ dryRun, chunkSize: options.chunkSize }
+			);
+			addCleanupCounts(totals, result.counts);
+			processed.push(repo);
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			errors.push({ repo, error: message });
+			logger.warn("[RepoCleanup] Orphan repo scope prune failed", { repo, error: message });
+		}
+	}
+
+	return {
+		scanned: diagnostics.repos.length,
+		missingPaths: diagnostics.missingPaths,
+		processed,
+		remaining: diagnostics.missingPaths.length - targets.length,
+		dryRun,
+		counts: totals,
+		totalRows: totalCleanupRows(totals),
+		errors
+	};
+}

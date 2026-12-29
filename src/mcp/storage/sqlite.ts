@@ -18,6 +18,7 @@ import { CodebaseSymbolEntity } from "../entities/codebase-symbol";
 import { CodebaseReferenceEntity } from "../entities/codebase-reference";
 import { KnowledgeGraphEntity } from "../entities/knowledge-graph";
 import { ExplorationObservationEntity } from "../entities/exploration-observation";
+import { RepoRegistryEntity } from "../entities/repo-registry";
 import { ReuseTelemetryEntity } from "../entities/reuse-telemetry";
 import { BugReportEntity } from "../entities/bug-report";
 import { WriteLock } from "./write-lock";
@@ -52,6 +53,7 @@ export class SQLiteStore {
 	public codebaseReferences: CodebaseReferenceEntity;
 	public knowledgeGraph: KnowledgeGraphEntity;
 	public explorationObservations: ExplorationObservationEntity;
+	public repoRegistry: RepoRegistryEntity;
 	public reuseTelemetry: ReuseTelemetryEntity;
 	public bugReports: BugReportEntity;
 	public lock: WriteLock;
@@ -183,6 +185,7 @@ export class SQLiteStore {
 		this.codebaseReferences = new CodebaseReferenceEntity(this.db);
 		this.knowledgeGraph = new KnowledgeGraphEntity(this.db);
 		this.explorationObservations = new ExplorationObservationEntity(this.db);
+		this.repoRegistry = new RepoRegistryEntity(this.db);
 		this.reuseTelemetry = new ReuseTelemetryEntity(this.db);
 		this.bugReports = new BugReportEntity(this.db);
 		this.lock = new WriteLock(finalPath);

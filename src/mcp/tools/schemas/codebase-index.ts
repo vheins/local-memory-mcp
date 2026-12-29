@@ -5,6 +5,8 @@ import { normalizeRepo } from "../../utils/normalize";
  * Unified codebase-index schema (replaces index_repository / index_status).
  *
  * Auto-infer rules (ADR-005):
+ *   `action:"prune"`    → PRUNE (remove one repo scope; `dryRun:true` previews)
+ *   `action:"registry"` → REGISTRY (persisted repo registry + diagnostics)
  *   `repoPath` + `repo` → INDEX (tree-sitter scan)
  *   `repo` alone        → STATUS (freshness + count)
  *
@@ -36,6 +38,25 @@ export const CodebaseIndexSchema = z.object({
 				"Recovery: call again with repoPath = canonical primary worktree root and repo = its basename " +
 				"(details.expected carries the canonical value). Non-git directories are supported as standalone roots " +
 				"(repoPath = the directory itself, repo = caller-supplied name)."
+		),
+	action: z
+		.enum(["prune", "registry"])
+		.optional()
+		.describe(
+			"Explicit action. `prune` removes one repo scope: requires repo (owner identifies the scope and is echoed); " +
+				"deletes codebase_references, codebase_symbols (+ FTS via trigger), codebase_files, codebase_symbol queue_jobs, " +
+				"exploration_evidence + exploration_observations, KG observations/relations/entities/kg_degrees and the " +
+				"repo_registry row; memories/tasks/standards/handoffs/claims are preserved; idempotent (repeat run reports 0). " +
+				"`registry` returns the persisted repo registry with missing-path and duplicate-canonical-scope diagnostics. " +
+				"Omit for auto-infer: repoPath + repo → index, repo alone → status."
+		),
+	dryRun: z
+		.boolean()
+		.optional()
+		.describe(
+			"For action:'prune' only. true → return per-table row counts without deleting anything; " +
+				"false or omitted → perform the delete. Idempotent: a repeat run reports 0 rows. " +
+				"Result carries per-table counts plus VACUUM guidance for reclaiming freed pages."
 		),
 	warmup: z.boolean().optional(),
 	force: z.boolean().optional(),

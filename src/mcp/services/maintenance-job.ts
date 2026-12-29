@@ -10,11 +10,14 @@ import {
 } from "./soul-maintenance";
 import { getVacuumState, incrementalVacuum, shouldVacuum } from "./vacuum";
 import { runColdArchiveOffload } from "./cold-archive";
+import { sweepOrphanedRepoScopes, type OrphanRepoSweepResult } from "./repo-cleanup";
 import {
 	TABLE_MEMORY_SUMMARY,
 	TTL_MS_PER_DAY,
 	ACTION_LOG_MAX_ROWS,
 	COLD_ARCHIVE_ENABLED,
+	REPO_REGISTRY_SWEEP,
+	REPO_REGISTRY_SWEEP_MAX_REPOS,
 	VACUUM_INCREMENTAL_MAX_PAGES,
 	VACUUM_FREELIST_RATIO_THRESHOLD
 } from "../utils/constants";
@@ -43,6 +46,10 @@ export interface MaintenanceResult {
 	incrementalVacuumPages: number;
 	/** Long-archived rows offloaded to the cold tier this run (TASK-036). */
 	coldArchivedOffloaded: number;
+	/** Missing-path repo scopes pruned this run (TASK-019C, opt-in sweep). */
+	prunedOrphanRepoScopes: number;
+	/** Total rows removed by the orphan repo-scope prune (TASK-019C). */
+	prunedOrphanRepoRows: number;
 	totalArchived: number;
 }
 
@@ -117,6 +124,8 @@ export async function runStartupMaintenance(
 			prunableRelationsRemaining: 0,
 			incrementalVacuumPages: 0,
 			coldArchivedOffloaded: 0,
+			prunedOrphanRepoScopes: 0,
+			prunedOrphanRepoRows: 0,
 			totalArchived: 0
 		};
 	}
@@ -169,6 +178,20 @@ export async function runStartupMaintenance(
 		//    maintenance cycles instead of blocking this startup.
 		const prunedRelationsResult = await pruneRelations(db.knowledgeGraph);
 
+		// 6.5 Opt-in orphan repo-scope sweep (TASK-019C): prune registry-recorded
+		//     repo scopes whose directory no longer exists. Bounded per run (at
+		//     most REPO_REGISTRY_SWEEP_MAX_REPOS scopes) and chunked inside the
+		//     cleanup with event-loop yields, so the exclusive lock heartbeat
+		//     refreshes. Never throws — a sweep failure must not take down startup.
+		let orphanRepoSweep: OrphanRepoSweepResult | null = null;
+		if (REPO_REGISTRY_SWEEP) {
+			try {
+				orphanRepoSweep = await sweepOrphanedRepoScopes(db, { maxRepos: REPO_REGISTRY_SWEEP_MAX_REPOS });
+			} catch (err) {
+				logger.warn("[MaintenanceJob] Orphan repo-scope sweep failed", { error: String(err) });
+			}
+		}
+
 		// 7. Reclaim freelist pages freed by the prunes above (TASK-033). Bounded
 		//    and cheap, and a no-op unless the DB is already auto_vacuum=INCREMENTAL
 		//    — a full VACUUM is deliberately NOT run here (too heavy for startup).
@@ -191,6 +214,8 @@ export async function runStartupMaintenance(
 			prunableRelationsRemaining: prunedRelationsResult.remaining,
 			incrementalVacuumPages: incrementalVacuumResult.reclaimedPages,
 			coldArchivedOffloaded: coldOffload?.deleted ?? 0,
+			prunedOrphanRepoScopes: orphanRepoSweep?.processed.length ?? 0,
+			prunedOrphanRepoRows: orphanRepoSweep?.totalRows ?? 0,
 			totalArchived
 		};
 	});
@@ -208,7 +233,9 @@ export async function runStartupMaintenance(
 		prunedOrphanEntityRows: result.prunedOrphanEntityRows,
 		prunableRelationsRemaining: result.prunableRelationsRemaining,
 		incrementalVacuumPages: result.incrementalVacuumPages,
-		coldArchivedOffloaded: result.coldArchivedOffloaded
+		coldArchivedOffloaded: result.coldArchivedOffloaded,
+		prunedOrphanRepoScopes: result.prunedOrphanRepoScopes,
+		prunedOrphanRepoRows: result.prunedOrphanRepoRows
 	});
 
 	// Discoverability without action: a full VACUUM is never automatic (it needs

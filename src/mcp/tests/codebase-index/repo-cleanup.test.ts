@@ -1,0 +1,341 @@
+/**
+ * Repo scope cleanup tests (TASK-019C).
+ *
+ * Covers the cleanup contract: dry-run counts without deletes, cascaded
+ * deletion across derived codebase tables + FTS + queue_jobs + exploration +
+ * KG + registry, durable knowledge preservation, idempotency, bounded chunked
+ * deletion (self-FK parent/child symbols), missing-path orphan sweep, and the
+ * unified `codebase-index` prune mode.
+ */
+
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { SQLiteStore, createTestStore } from "../../storage/sqlite";
+import {
+	cleanupRepoScope,
+	countRepoScope,
+	emptyCleanupCounts,
+	sweepOrphanedRepoScopes,
+	totalCleanupRows
+} from "../../services/repo-cleanup";
+import { handleCodebaseIndex } from "../../tools/codebase-index-sdk";
+import { makeMemory, makeStandard, makeTask } from "../embedding-queue.helpers";
+import type { VectorStore } from "../../types";
+
+const OWNER = "vheins";
+const REPO = "cleanup-target";
+const OTHER = "keep-other";
+
+const tempDirs: string[] = [];
+
+function makeTempDir(): string {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "lmm-repo-cleanup-"));
+	tempDirs.push(dir);
+	return dir;
+}
+
+function noopVectorStore(): VectorStore {
+	return {
+		async upsert(): Promise<void> {},
+		async remove(): Promise<void> {},
+		async search(): Promise<[]> {
+			return [];
+		}
+	};
+}
+
+function countRows(db: SQLiteStore, sql: string, params: unknown[] = []): number {
+	return (db.db.prepare(sql).get(...params) as { c: number }).c;
+}
+
+function insertQueueJob(db: SQLiteStore, kind: string, entityId: string, entityRepo: string): void {
+	const now = new Date().toISOString();
+	db.db
+		.prepare(
+			`INSERT INTO queue_jobs (id, entity_kind, entity_id, entity_repo, payload, status, attempts, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, '{}', 'pending', 0, ?, ?)`
+		)
+		.run(randomUUID(), kind, entityId, entityRepo, now, now);
+}
+
+/** Seed one row (or the natural cardinality) in every scope-owned table for `repo`. */
+function seedScope(db: SQLiteStore, repo: string, owner: string = OWNER): void {
+	const now = new Date().toISOString();
+
+	db.codebaseFiles.upsertFile({ repo, file_path: "src/a.ts", language: "typescript", lines: 10 });
+	db.codebaseFiles.upsertFile({ repo, file_path: "src/b.ts", language: "typescript", lines: 5 });
+
+	// Alphanumeric-only tokens so FTS5 MATCH never sees operator characters.
+	const token = repo.replace(/[^a-z0-9]/g, "");
+	const parentId = `${repo}-parent`;
+	db.codebaseSymbols.bulkUpsertSymbols([
+		{ id: parentId, repo, file_path: "src/a.ts", name: `${token}symbolparent`, kind: "class" },
+		{
+			id: `${repo}-child`,
+			repo,
+			file_path: "src/a.ts",
+			name: `${token}symbolchild`,
+			kind: "method",
+			parent_symbol_id: parentId
+		}
+	]);
+
+	db.codebaseReferences.bulkUpsertReferences(repo, [
+		{ repo, symbol_name: `${token}symbolparent`, caller_file: "src/b.ts", kind: "call" }
+	]);
+
+	insertQueueJob(db, "codebase_symbol", `${repo}::src/a.ts`, repo);
+	insertQueueJob(db, "codebase_symbol", `${repo}::src/b.ts`, repo);
+
+	db.explorationObservations.upsertMany(owner, repo, [
+		{
+			subject: `subject-${repo}`,
+			fact: `fact for ${repo}`,
+			confidence: 0.9,
+			evidence: [{ file_path: "src/a.ts" }]
+		}
+	]);
+
+	db.knowledgeGraph.upsertEntity({
+		name: `ent_a_${repo}`,
+		type: "concept",
+		description: null,
+		repo,
+		owner,
+		created_at: now,
+		updated_at: now
+	});
+	db.knowledgeGraph.upsertEntity({
+		name: `ent_b_${repo}`,
+		type: "concept",
+		description: null,
+		repo,
+		owner,
+		created_at: now,
+		updated_at: now
+	});
+	db.knowledgeGraph.upsertRelation({
+		from_entity: `ent_a_${repo}`,
+		to_entity: `ent_b_${repo}`,
+		relation_type: "co_mentioned",
+		repo,
+		owner,
+		created_at: now
+	});
+	db.knowledgeGraph.insertObservation({
+		id: randomUUID(),
+		entity_name: `ent_a_${repo}`,
+		observation: `observation for ${repo}`,
+		repo,
+		owner,
+		created_at: now
+	});
+
+	db.repoRegistry.upsert({ repo, repoPath: path.join("/tmp", repo), owner, lastIndexedAt: now });
+}
+
+const EXPECTED_SEEDED_COUNTS = {
+	queue_jobs: 2,
+	codebase_references: 1,
+	codebase_symbols: 2,
+	codebase_files: 2,
+	exploration_evidence: 1,
+	exploration_observations: 1,
+	kg_observations: 1,
+	kg_relations: 1,
+	kg_entities: 2,
+	kg_degrees: 2,
+	repo_registry: 1
+};
+
+afterEach(() => {
+	while (tempDirs.length > 0) {
+		fs.rmSync(tempDirs.pop()!, { recursive: true, force: true });
+	}
+});
+
+describe("repo scope cleanup (TASK-019C)", () => {
+	it("dry-run reports exact per-table counts without deleting anything", async () => {
+		const db = await createTestStore();
+		try {
+			seedScope(db, REPO);
+			seedScope(db, OTHER);
+
+			const before = countRepoScope(db, REPO);
+			expect(before).toEqual(EXPECTED_SEEDED_COUNTS);
+
+			const result = await cleanupRepoScope(db, { repo: REPO, owner: OWNER }, { dryRun: true });
+			expect(result.dryRun).toBe(true);
+			expect(result.counts).toEqual(EXPECTED_SEEDED_COUNTS);
+			expect(result.totalRows).toBe(totalCleanupRows(EXPECTED_SEEDED_COUNTS));
+			expect(result.vacuumGuidance).toContain("Dry run");
+
+			// Nothing was removed: identical counts on a second read.
+			expect(countRepoScope(db, REPO)).toEqual(EXPECTED_SEEDED_COUNTS);
+		} finally {
+			db.close();
+		}
+	});
+
+	it("deletes the whole repo scope (derived, FTS, queue, exploration, KG, registry) and preserves other scopes + durable knowledge", async () => {
+		const db = await createTestStore();
+		try {
+			seedScope(db, REPO);
+			seedScope(db, OTHER);
+			// A non-codebase job scoped to the same repo must survive the kind filter.
+			insertQueueJob(db, "memory", "memory-keep", REPO);
+			db.memories.insert(makeMemory({ scope: { owner: OWNER, repo: REPO } }));
+			db.tasks.insertTask(makeTask({ owner: OWNER, repo: REPO }));
+			db.standards.insert(makeStandard({ owner: OWNER, repo: REPO }));
+
+			const ftsToken = `${REPO.replace(/[^a-z0-9]/g, "")}symbolchild`;
+			// FTS contains the target symbols before the prune.
+			expect(countRows(db, "SELECT COUNT(*) AS c FROM derived.codebase_symbols_fts(?) fts", [ftsToken])).toBe(1);
+
+			const result = await cleanupRepoScope(db, { repo: REPO, owner: OWNER });
+			expect(result.dryRun).toBe(false);
+			expect(result.counts).toEqual(EXPECTED_SEEDED_COUNTS);
+			expect(result.totalRows).toBe(totalCleanupRows(EXPECTED_SEEDED_COUNTS));
+			expect(result.vacuumGuidance).not.toContain("Dry run");
+
+			// Target scope is empty everywhere.
+			expect(countRepoScope(db, REPO)).toEqual(emptyCleanupCounts());
+			// FTS delete trigger fired for the pruned symbols.
+			expect(countRows(db, "SELECT COUNT(*) AS c FROM derived.codebase_symbols_fts(?) fts", [ftsToken])).toBe(0);
+
+			// Other scope untouched.
+			expect(countRepoScope(db, OTHER)).toEqual(EXPECTED_SEEDED_COUNTS);
+
+			// Durable knowledge + non-codebase jobs preserved.
+			expect(countRows(db, "SELECT COUNT(*) AS c FROM memories WHERE repo = ?", [REPO])).toBe(1);
+			expect(countRows(db, "SELECT COUNT(*) AS c FROM tasks.tasks WHERE repo = ?", [REPO])).toBe(1);
+			expect(countRows(db, "SELECT COUNT(*) AS c FROM standards.coding_standards WHERE repo = ?", [REPO])).toBe(1);
+			expect(
+				countRows(db, "SELECT COUNT(*) AS c FROM queue_jobs WHERE entity_kind = ? AND entity_id = ?", [
+					"memory",
+					"memory-keep"
+				])
+			).toBe(1);
+		} finally {
+			db.close();
+		}
+	});
+
+	it("is idempotent: a second prune reports zero rows", async () => {
+		const db = await createTestStore();
+		try {
+			seedScope(db, REPO);
+			const first = await cleanupRepoScope(db, { repo: REPO, owner: OWNER });
+			expect(first.totalRows).toBeGreaterThan(0);
+
+			const second = await cleanupRepoScope(db, { repo: REPO, owner: OWNER });
+			expect(second.counts).toEqual(emptyCleanupCounts());
+			expect(second.totalRows).toBe(0);
+			expect(second.vacuumGuidance).toContain("No rows matched");
+		} finally {
+			db.close();
+		}
+	});
+
+	it("deletes symbols deepest-first in bounded batches without violating the parent self-FK", async () => {
+		const db = await createTestStore();
+		try {
+			const now = new Date().toISOString();
+			db.codebaseFiles.upsertFile({ repo: REPO, file_path: "src/deep.ts", language: "typescript" });
+			// Three-level chain: grandparent → parent → child.
+			db.codebaseSymbols.bulkUpsertSymbols([
+				{ id: "gp", repo: REPO, file_path: "src/deep.ts", name: "grandparent", kind: "class" },
+				{ id: "p", repo: REPO, file_path: "src/deep.ts", name: "parent", kind: "class", parent_symbol_id: "gp" },
+				{ id: "c", repo: REPO, file_path: "src/deep.ts", name: "child", kind: "method", parent_symbol_id: "p" }
+			]);
+			db.repoRegistry.upsert({ repo: REPO, repoPath: "/tmp/deep", owner: OWNER, lastIndexedAt: now });
+
+			// chunkSize 1 forces multiple passes and event-loop yields.
+			const result = await cleanupRepoScope(db, { repo: REPO, owner: OWNER }, { chunkSize: 1 });
+			expect(result.counts.codebase_symbols).toBe(3);
+			expect(result.counts.codebase_files).toBe(1);
+			expect(countRows(db, "SELECT COUNT(*) AS c FROM derived.codebase_symbols WHERE repo = ?", [REPO])).toBe(0);
+			expect(countRows(db, "SELECT COUNT(*) AS c FROM derived.codebase_symbols_fts(?) fts", ["grandparent"])).toBe(0);
+		} finally {
+			db.close();
+		}
+	});
+
+	it("sweep prunes only missing-path scopes, respects maxRepos, and supports dry-run", async () => {
+		const db = await createTestStore();
+		try {
+			const liveDir = makeTempDir();
+			const goneDirA = path.join(makeTempDir(), "gone-a");
+			const goneDirB = path.join(makeTempDir(), "gone-b");
+			fs.mkdirSync(goneDirA, { recursive: true });
+			fs.mkdirSync(goneDirB, { recursive: true });
+
+			const liveRepo = "sweep-live";
+			const goneRepoA = "sweep-gone-a";
+			const goneRepoB = "sweep-gone-b";
+
+			seedScope(db, liveRepo);
+			seedScope(db, goneRepoA);
+			seedScope(db, goneRepoB);
+			const now = new Date().toISOString();
+			db.repoRegistry.upsert({ repo: liveRepo, repoPath: liveDir, owner: OWNER, lastIndexedAt: now });
+			db.repoRegistry.upsert({ repo: goneRepoA, repoPath: goneDirA, owner: OWNER, lastIndexedAt: now });
+			db.repoRegistry.upsert({ repo: goneRepoB, repoPath: goneDirB, owner: OWNER, lastIndexedAt: now });
+			fs.rmSync(goneDirA, { recursive: true, force: true });
+			fs.rmSync(goneDirB, { recursive: true, force: true });
+
+			// Dry-run previews without deleting.
+			const preview = await sweepOrphanedRepoScopes(db, { dryRun: true, maxRepos: 1 });
+			expect(preview.dryRun).toBe(true);
+			expect(preview.missingPaths.sort()).toEqual([goneRepoA, goneRepoB]);
+			expect(preview.processed).toEqual([goneRepoA]);
+			expect(preview.remaining).toBe(1);
+			expect(preview.totalRows).toBeGreaterThan(0);
+			expect(countRepoScope(db, goneRepoA)).toEqual(EXPECTED_SEEDED_COUNTS);
+
+			// Real run is bounded per call; the next call drains the rest.
+			const first = await sweepOrphanedRepoScopes(db, { maxRepos: 1 });
+			expect(first.processed).toEqual([goneRepoA]);
+			expect(first.remaining).toBe(1);
+			expect(countRepoScope(db, goneRepoA)).toEqual(emptyCleanupCounts());
+			expect(countRepoScope(db, goneRepoB)).toEqual(EXPECTED_SEEDED_COUNTS);
+
+			const second = await sweepOrphanedRepoScopes(db, { maxRepos: 1 });
+			expect(second.processed).toEqual([goneRepoB]);
+			expect(second.remaining).toBe(0);
+			expect(countRepoScope(db, goneRepoB)).toEqual(emptyCleanupCounts());
+
+			// Live scope is never touched.
+			expect(countRepoScope(db, liveRepo)).toEqual(EXPECTED_SEEDED_COUNTS);
+			expect(second.errors).toEqual([]);
+		} finally {
+			db.close();
+		}
+	});
+
+	it("exposes dry-run and real prune through the unified codebase-index tool", async () => {
+		const db = await createTestStore();
+		const lockSpy = vi.spyOn(db, "withExclusiveWrite").mockImplementation(async (fn) => fn());
+		try {
+			seedScope(db, REPO);
+			const vectors = noopVectorStore();
+
+			const dry = await handleCodebaseIndex({ owner: OWNER, repo: REPO, action: "prune", dryRun: true }, db, vectors);
+			expect(dry.isError).toBe(false);
+			expect(dry.structuredContent).toMatchObject({ dryRun: true, counts: EXPECTED_SEEDED_COUNTS });
+			expect(countRepoScope(db, REPO)).toEqual(EXPECTED_SEEDED_COUNTS);
+
+			const real = await handleCodebaseIndex({ owner: OWNER, repo: REPO, action: "prune" }, db, vectors);
+			expect(real.isError).toBe(false);
+			expect(real.structuredContent).toMatchObject({ dryRun: false, counts: EXPECTED_SEEDED_COUNTS });
+			expect(countRepoScope(db, REPO)).toEqual(emptyCleanupCounts());
+			expect(lockSpy).toHaveBeenCalledTimes(2);
+		} finally {
+			lockSpy.mockRestore();
+			db.close();
+		}
+	});
+});
