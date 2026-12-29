@@ -408,6 +408,8 @@ export const OBSERVABILITY_SCHEMA_DDL = `
 
 		CREATE INDEX IF NOT EXISTS observability.idx_exploration_obs_repo ON exploration_observations(repo);
 
+		CREATE INDEX IF NOT EXISTS observability.idx_exploration_obs_superseded_by ON exploration_observations(superseded_by);
+
 		CREATE INDEX IF NOT EXISTS observability.idx_exploration_obs_scope_subject ON exploration_observations(owner, repo, subject);
 
 		CREATE INDEX IF NOT EXISTS observability.idx_exploration_obs_scope_task ON exploration_observations(owner, repo, task_id);
