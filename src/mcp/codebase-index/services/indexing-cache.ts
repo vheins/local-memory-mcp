@@ -16,6 +16,7 @@ import type { SQLiteStore } from "../../storage/sqlite";
 import type { CodebaseFile } from "../../types";
 import { logger } from "../../utils/logger";
 import { INDEX_STALENESS_TTL_MS } from "../../utils/constants";
+import { resolveCanonicalRepoIdentity } from "../../utils/repo-identity";
 
 // ── Module-level indexing guard ───────────────────────────────────────
 
@@ -307,7 +308,9 @@ export async function checkRepoStaleness(
 	options: { useCache?: boolean } = {}
 ): Promise<StalenessResult> {
 	const { useCache = false } = options;
-	const resolvedPath = path.resolve(repoPath);
+	// Canonical repo identity (issue #168): index rows are repo-root relative, so
+	// a worktree/nested-subdir path must be compared against the canonical root.
+	const resolvedPath = path.resolve(resolveCanonicalRepoIdentity(repoPath).repoPath);
 
 	// Serve from cache only when the caller opted in AND the result is fresh
 	// AND the repo path is unchanged.

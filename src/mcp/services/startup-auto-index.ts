@@ -30,6 +30,7 @@ import { evaluateAutoIndexTarget } from "../codebase-index/services/project-dete
 import { getCodebaseParserPool } from "../codebase-index/parser/singleton";
 import { registerRepo } from "../codebase-index/services/file-watcher";
 import { logAutoIndexFailure } from "../codebase-index/services/auto-index-guard";
+import { resolveCanonicalRepoIdentity } from "../utils/repo-identity";
 
 /** Options for {@link kickOffStartupAutoIndex}. */
 export interface KickOffStartupAutoIndexOptions {
@@ -56,7 +57,12 @@ export function kickOffStartupAutoIndex(
 	if (process.env.CODEBASE_AUTO_INDEX === "false") return;
 
 	try {
-		const repoPath = options.cwd ?? process.cwd();
+		// Canonical repository identity (issue #168): starting inside a linked
+		// git worktree or a nested subdirectory must index the canonical
+		// repository root under its canonical name, never a second scope.
+		const requestedPath = options.cwd ?? process.cwd();
+		const identity = resolveCanonicalRepoIdentity(requestedPath);
+		const repoPath = identity.repoPath;
 		const eligibility = evaluateAutoIndexTarget(repoPath);
 		if (!eligibility.eligible) {
 			logger.info(`${tag} Auto-index skipped — working directory is not a project`, {
@@ -66,7 +72,7 @@ export function kickOffStartupAutoIndex(
 			return;
 		}
 
-		const repoName = path.basename(repoPath);
+		const repoName = identity.isGitRepo ? identity.repoName : path.basename(repoPath);
 		registerRepo(repoName, repoPath);
 
 		void runtimeCapabilities

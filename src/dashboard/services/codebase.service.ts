@@ -95,6 +95,9 @@ export function errorCodeToHttp(code: string): number {
 		case "NOT_A_DIRECTORY":
 		case "REPO_PATH_REQUIRED":
 		case "REPO_PATH_NOT_FOUND":
+		case "REPO_PATH_NOT_ROOT":
+		case "WORKTREE_PATH":
+		case "REPO_NAME_MISMATCH":
 		case "REPO_FILES_MISSING":
 		case "INVALID_REGEX":
 			return 400;

@@ -10,6 +10,7 @@ import { getCodebaseParserPool } from "../codebase-index/parser/singleton";
 import { registerRepo } from "../codebase-index/services/file-watcher";
 import { logger } from "../utils/logger";
 import { getRuntimeCapabilities } from "../runtime-capabilities";
+import { validateCanonicalRepoPath } from "../utils/repo-identity";
 
 // ── Handlers ────────────────────────────────────────────────────────────
 
@@ -43,11 +44,39 @@ export async function handleCodebaseIndexRepository(
 		});
 	}
 
+	// Canonical repository identity (issue #168): a linked git worktree or a
+	// nested subdirectory must never create a second repo scope. Reject them
+	// with a clear error instead of indexing under a worktree/subdir name.
+	// Non-git directories are explicitly supported as standalone roots.
+	const validation = validateCanonicalRepoPath(resolvedPath);
+	if (!validation.ok) {
+		return createMcpErrorResponse({
+			code: validation.code,
+			message: validation.message,
+			retryable: false,
+			details: validation.details
+		});
+	}
+	const identity = validation.identity;
+	const canonicalPath = identity.repoPath;
+
+	// A git repository's scope name is its canonical root basename — reject a
+	// mismatched repo param so the same checkout cannot be filed under a second
+	// scope name. Non-git standalone directories keep the caller-supplied name.
+	if (identity.isGitRepo && repo !== identity.repoName) {
+		return createMcpErrorResponse({
+			code: "REPO_NAME_MISMATCH",
+			message: `repo "${repo}" does not match the canonical repository name "${identity.repoName}" for ${resolvedPath}. Use repo "${identity.repoName}" with the canonical repository root.`,
+			retryable: false,
+			details: { repo, expected: identity.repoName, supplied: resolvedPath }
+		});
+	}
+
 	const pool = getCodebaseParserPool();
 	const service = createCodebaseIndexService(db, pool);
 
 	try {
-		const result = await service.indexRepository(repo, resolvedPath, {
+		const result = await service.indexRepository(repo, canonicalPath, {
 			owner: validated.owner,
 			force: validated.force,
 			includeGlobs: validated.includeGlobs,
@@ -60,7 +89,7 @@ export async function handleCodebaseIndexRepository(
 		// no-op — the watcher loop only runs in the MCP server process.
 		// The owner is captured so watcher-triggered re-indexes keep the
 		// codebase→KG enqueue scoped (FIX-OWNER-CODEBASE).
-		registerRepo(repo, resolvedPath, validated.owner);
+		registerRepo(repo, canonicalPath, validated.owner);
 		const capabilities = getRuntimeCapabilities();
 		capabilities.markReady("indexing");
 		void capabilities.ensure("watcher");

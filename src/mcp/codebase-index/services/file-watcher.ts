@@ -54,18 +54,18 @@
  */
 
 import fs from "node:fs";
-import path from "node:path";
 import type { SQLiteStore } from "../../storage/sqlite";
 import type { ParserPool } from "../parser";
 import { logger } from "../../utils/logger";
 import { FILE_WATCH_INTERVAL_MS, FILE_WATCH_INTERVAL_MIN_MS, FILE_WATCH_TTL_MS } from "../../utils/constants";
 import { getLastIndexedAt } from "./indexing-cache";
 import { autoIndexIfStale } from "./indexing-service";
+import { resolveCanonicalRepoIdentity } from "../../utils/repo-identity";
 
 // ── Watched-repo registry (process-shared) ──────────────────────────────
 
 export interface WatchedRepoEntry {
-	/** Absolute, resolved path to the repo on disk. */
+	/** Canonical repository root path on disk (issue #168). */
 	repoPath: string;
 	/**
 	 * Scope owner captured at registration time (FIX-OWNER-CODEBASE) so
@@ -93,18 +93,32 @@ const watchedRepos = new Map<string, WatchedRepoEntry>();
  * Register a repo for polling. Idempotent — re-registration only refreshes
  * the path (and only when the path actually changed). Safe to call from any
  * process; processes that never start the loop just hold a harmless entry.
+ *
+ * Canonical repo identity (issue #168): the registry entry is keyed by the
+ * canonical repo name (git repositories) and stores the canonical repository
+ * root path. Registering a linked worktree or nested subdirectory therefore
+ * resolves to the SAME entry as the canonical root — it cannot overwrite a
+ * sibling path or create a second watcher scope. Non-git directories keep the
+ * caller-supplied repo name as their standalone key.
  */
 export function registerRepo(repo: string, repoPath: string, owner = ""): void {
-	const resolved = path.resolve(repoPath);
-	const existing = watchedRepos.get(repo);
-	if (existing && existing.repoPath === resolved && existing.owner === owner) {
+	const identity = resolveCanonicalRepoIdentity(repoPath);
+	const canonicalPath = identity.repoPath;
+	const canonicalRepo = identity.isGitRepo ? identity.repoName : repo;
+	const existing = watchedRepos.get(canonicalRepo);
+	if (existing && existing.repoPath === canonicalPath && existing.owner === owner) {
 		return;
 	}
 	// lastTriggeredAt starts at registration time so a freshly registered repo
 	// is not immediately re-triggered by the next sweep (the tool call that
 	// registered it just indexed it).
 	const now = Date.now();
-	watchedRepos.set(repo, { repoPath: resolved, owner, registeredAt: now, lastTriggeredAt: now });
+	watchedRepos.set(canonicalRepo, {
+		repoPath: canonicalPath,
+		owner,
+		registeredAt: now,
+		lastTriggeredAt: now
+	});
 }
 
 /** Remove a repo from the watcher registry (e.g. repo deleted entirely). */

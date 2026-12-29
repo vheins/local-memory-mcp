@@ -19,6 +19,7 @@ import { CodebaseIndexServiceImpl, type CodebaseIndexService } from "./indexing-
 import { indexingRepos, getLastIndexedAt } from "./indexing-cache";
 import { TTL_MS_PER_DAY } from "../../utils/constants";
 import { containIndexRepositoryFailure } from "./auto-index-guard";
+import { resolveCanonicalRepoIdentity } from "../../utils/repo-identity";
 
 // ── Re-exports (preserving existing public API) ────────────────────────
 
@@ -88,11 +89,19 @@ export async function autoIndexIfStale(
 		};
 	}
 
+	// ── Canonical repository identity (issue #168) ───────────────────
+	// A worktree / nested-subdir repoPath resolves to the canonical repo root
+	// and name so the freshness check, in-flight lock, and index run all agree
+	// on ONE scope identity (non-git directories keep the caller's repo name).
+	const identity = resolveCanonicalRepoIdentity(repoPath);
+	const canonicalRepo = identity.isGitRepo ? identity.repoName : repo;
+	const canonicalPath = identity.repoPath;
+
 	// ── Thread-safety: prevent duplicate triggers ────────────────────
-	if (indexingRepos.has(repo)) {
+	if (indexingRepos.has(canonicalRepo)) {
 		return {
 			status: "already_indexing",
-			reason: `Index already in progress for repo: ${repo}`
+			reason: `Index already in progress for repo: ${canonicalRepo}`
 		};
 	}
 
@@ -104,7 +113,7 @@ export async function autoIndexIfStale(
 	// ── Check freshness via a single scalar MAX query ────────────────
 	// Avoids loading every file row just to find the newest last_indexed_at —
 	// memory O(1). Identical staleness decision to the former per-file scan.
-	const lastIndexedAt = getLastIndexedAt(db, repo);
+	const lastIndexedAt = getLastIndexedAt(db, canonicalRepo);
 	if (lastIndexedAt !== null) {
 		const elapsedMs = Date.now() - new Date(lastIndexedAt).getTime();
 		if (elapsedMs < ttlMs) {
@@ -126,9 +135,12 @@ export async function autoIndexIfStale(
 	// auto-index-guard.ts.
 	try {
 		const service = createCodebaseIndexService(db, parserPool);
-		void containIndexRepositoryFailure(repo, service.indexRepository(repo, repoPath, { owner: options?.owner }));
+		void containIndexRepositoryFailure(
+			canonicalRepo,
+			service.indexRepository(canonicalRepo, canonicalPath, { owner: options?.owner })
+		);
 	} catch (err) {
-		containIndexRepositoryFailure(repo, Promise.reject(err));
+		containIndexRepositoryFailure(canonicalRepo, Promise.reject(err));
 	}
 
 	return {

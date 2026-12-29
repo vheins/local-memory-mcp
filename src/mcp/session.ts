@@ -2,6 +2,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { inferOwnerFromGitRemote } from "./utils/owner";
+import { resolveCanonicalRepoIdentity } from "./utils/repo-identity";
 
 export type McpRoot = {
 	uri: string;
@@ -104,12 +105,16 @@ export function isPlausibleScopeSegment(segment: string | undefined): segment is
 
 export function createSessionContext(transport: "stdio" | "http" = "stdio"): SessionContext {
 	const cwd = process.cwd();
-	const repo = path.basename(cwd);
-	const projectPath = cwd;
+	// Canonical repository identity (issue #168): a CWD inside a linked git
+	// worktree or a nested subdirectory resolves to the canonical repository
+	// root + name so session defaults never create a second repo scope.
+	const identity = resolveCanonicalRepoIdentity(cwd);
+	const repo = identity.isGitRepo ? identity.repoName : path.basename(cwd);
+	const projectPath = identity.isGitRepo ? identity.repoPath : cwd;
 
-	let owner: string | undefined = inferOwnerFromGitRemote(cwd);
+	let owner: string | undefined = inferOwnerFromGitRemote(identity.repoPath);
 	if (!owner) {
-		const parts = cwd.split(path.sep).filter(Boolean);
+		const parts = identity.repoPath.split(path.sep).filter(Boolean);
 		if (parts.length >= 2) {
 			const candidate = parts[parts.length - 2];
 			if (isPlausibleScopeSegment(candidate)) {
@@ -204,7 +209,8 @@ export function applySessionRoots(session: SessionContext, roots: unknown): bool
 
 	const filesystemRoots = getFilesystemRoots(session);
 	if (filesystemRoots.length > 0) {
-		session.projectPath = filesystemRoots[0];
+		// Canonicalise so a worktree/subdirectory root points at the repository root.
+		session.projectPath = resolveCanonicalRepoIdentity(filesystemRoots[0]).repoPath;
 	}
 
 	return changed;
@@ -276,20 +282,28 @@ export function findContainingRoot(targetPath: string, session?: SessionContext)
 	return null;
 }
 
+/**
+ * Canonical repo name for a directory: the canonical git repository basename
+ * when the path is inside a git repository (issue #168 — a worktree or nested
+ * subdirectory root resolves to the canonical repo name), otherwise its own
+ * basename. FIX-029: a path-artifact segment (dotfile / reserved OS dir) is
+ * never a repository name — returns undefined rather than fabricating one.
+ */
+function inferRepoNameForDirectory(dirPath: string): string | undefined {
+	const identity = resolveCanonicalRepoIdentity(dirPath);
+	const candidate = identity.isGitRepo ? identity.repoName : path.basename(identity.repoPath);
+	return isPlausibleScopeSegment(candidate) ? candidate : undefined;
+}
+
 export function inferRepoFromSession(session?: SessionContext): string | undefined {
 	const roots = getFilesystemRoots(session);
 	if (roots.length === 1) {
-		const candidate = path.basename(roots[0]);
-		// FIX-029: a basename that is a path artifact (dotfile / reserved OS dir)
-		// is never a repository name — do not fabricate one.
-		return isPlausibleScopeSegment(candidate) ? candidate : undefined;
+		return inferRepoNameForDirectory(roots[0]);
 	}
 	if (roots.length === 0) {
 		if (!session) return undefined;
-		const cwd = process.cwd();
-		const candidate = path.basename(cwd);
 		// FIX-029: the rootless CWD fallback must not yield `home`, `.config`, …
-		return isPlausibleScopeSegment(candidate) ? candidate : undefined;
+		return inferRepoNameForDirectory(process.cwd());
 	}
 	return undefined;
 }
@@ -319,16 +333,17 @@ export function inferOwnerFromSession(session?: SessionContext): string | undefi
 		cwd = process.cwd();
 	}
 
-	// Primary: infer from git remote origin
+	// Primary: infer from git remote origin (canonical root so a linked
+	// worktree — where `.git` is a pointer file — still finds the remote).
 	if (cwd) {
-		const gitOwner = inferOwnerFromGitRemote(cwd);
+		const gitOwner = inferOwnerFromGitRemote(resolveCanonicalRepoIdentity(cwd).repoPath);
 		if (gitOwner) return gitOwner;
 	}
 
 	// Fallback: infer from the parent directory name of a single explicit root
 	// (git remote absent). Deliberately NOT applied to the rootless CWD case.
 	if (roots.length === 1) {
-		const parts = roots[0].split(path.sep).filter(Boolean);
+		const parts = resolveCanonicalRepoIdentity(roots[0]).repoPath.split(path.sep).filter(Boolean);
 		if (parts.length >= 2) {
 			const candidate = parts[parts.length - 2];
 			// FIX-029: reject path-basename owners (`home`, `.config`, dotfiles,

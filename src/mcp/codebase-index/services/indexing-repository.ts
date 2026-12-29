@@ -32,6 +32,7 @@ import { createIndexPlan } from "./indexing-planner";
 import { applyRenames, cleanStaleFiles, type IndexProgress, type IndexFileError } from "./indexing-writer";
 import type { IndexStatus } from "./indexing-staleness";
 import { emitProgress, runParsePipeline } from "./parse-pipeline";
+import { resolveCanonicalRepoIdentity } from "../../utils/repo-identity";
 
 // ── Module-level indexing guard (shared instance) ──────────────────────
 
@@ -140,11 +141,20 @@ export async function performIndexRepository(
 	let skippedByChecksum = 0;
 	let skippedByMtime = 0;
 
+	// ── Canonical repository identity (issue #168) ──────────
+	// This pipeline is the last common choke point before any codebase / KG
+	// write, so a linked worktree or nested-subdir repoPath is normalised to
+	// the canonical repo root + name here (and the lock is keyed on that
+	// canonical name). Non-git directories keep the caller's repo name.
+	const identity = resolveCanonicalRepoIdentity(repoPath);
+	const effectiveRepo = identity.isGitRepo ? identity.repoName : repo;
+	const effectiveRepoPath = identity.repoPath;
+
 	// ── Thread safety check ──────────────────────────────────
-	if (indexingRepos.has(repo)) {
-		throw new IndexInProgressError(repo);
+	if (indexingRepos.has(effectiveRepo)) {
+		throw new IndexInProgressError(effectiveRepo);
 	}
-	indexingRepos.add(repo);
+	indexingRepos.add(effectiveRepo);
 
 	// ═══════════════════════════════════════════════════════════════
 	// try/finally (TASK-018): the lock MUST be released on EVERY exit
@@ -160,10 +170,10 @@ export async function performIndexRepository(
 			stage: "discovering",
 			current: 0,
 			total: 0,
-			message: `Discovering files in ${repoPath}...`
+			message: `Discovering files in ${effectiveRepoPath}...`
 		});
 
-		const resolvedPath = path.resolve(repoPath);
+		const resolvedPath = path.resolve(effectiveRepoPath);
 		const discoverResult = await discoverFiles({
 			projectPath: resolvedPath,
 			includeGlobs: options.includeGlobs,
@@ -173,7 +183,7 @@ export async function performIndexRepository(
 
 		const discoveredFiles = discoverResult.files;
 		logger.info("[IndexingService] Discovery complete", {
-			repo,
+			repo: effectiveRepo,
 			filesFound: discoveredFiles.length,
 			skippedByExt: discoverResult.skippedByExtension,
 			skippedByGitignore: discoverResult.skippedByGitignore,
@@ -181,7 +191,7 @@ export async function performIndexRepository(
 		});
 
 		// ═══ 2. COMPARE (delegate to planner) ═══
-		const existingFiles = db.codebaseFiles.getFilesByRepo(repo, { slim: true });
+		const existingFiles = db.codebaseFiles.getFilesByRepo(effectiveRepo, { slim: true });
 		const planResult = createIndexPlan(discoveredFiles, existingFiles, options);
 
 		totalFiles = planResult.totalFiles;
@@ -212,7 +222,7 @@ export async function performIndexRepository(
 		const pipeline = await runParsePipeline(
 			db,
 			parserPool,
-			repo,
+			effectiveRepo,
 			parseTasks,
 			existingMap,
 			checksumToOldPaths,
@@ -230,16 +240,16 @@ export async function performIndexRepository(
 		// Rename transfers and stale cleanup run once, after all parse batches.
 		// Renamed paths never enter fileInserts (skipped at decision time), so
 		// their transferred symbols are never deleted by a later parse flush.
-		await applyRenames({ db, repo, owner: options.owner, batchSize, options }, renameMap);
+		await applyRenames({ db, repo: effectiveRepo, owner: options.owner, batchSize, options }, renameMap);
 		const dbWriteErrors =
 			pipeline.dbWriteErrors +
-			(await cleanStaleFiles({ db, repo, owner: options.owner, batchSize, options }, stalePaths));
+			(await cleanStaleFiles({ db, repo: effectiveRepo, owner: options.owner, batchSize, options }, stalePaths));
 
 		// ── Build final report ───────────────────────────────
 		const durationMs = Math.round(performance.now() - startTime);
 
 		logger.info("[IndexingService] Index complete", {
-			repo,
+			repo: effectiveRepo,
 			totalFiles,
 			parsedFiles: pipeline.parsedFiles,
 			skippedFiles,
@@ -278,10 +288,10 @@ export async function performIndexRepository(
 			}
 		};
 	} finally {
-		indexingRepos.delete(repo);
+		indexingRepos.delete(effectiveRepo);
 		// Index writes landed (or failed) — drop the cached staleness result so
 		// the next index_status reflects the new last_indexed_at immediately.
-		clearStalenessCache(repo);
+		clearStalenessCache(effectiveRepo);
 		// Abandon any in-flight parse/enrichment work: the batch loop never
 		// checks cancellation, so after a timeout/interrupt this promise would
 		// otherwise keep running (busy-looping the event loop until it settles)

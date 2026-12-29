@@ -163,6 +163,9 @@ describe("errorCodeToHttp", () => {
 		expect(errorCodeToHttp("NOT_A_DIRECTORY")).toBe(400);
 		expect(errorCodeToHttp("REPO_PATH_REQUIRED")).toBe(400);
 		expect(errorCodeToHttp("REPO_PATH_NOT_FOUND")).toBe(400);
+		expect(errorCodeToHttp("REPO_PATH_NOT_ROOT")).toBe(400);
+		expect(errorCodeToHttp("WORKTREE_PATH")).toBe(400);
+		expect(errorCodeToHttp("REPO_NAME_MISMATCH")).toBe(400);
 		expect(errorCodeToHttp("REPO_FILES_MISSING")).toBe(400);
 		expect(errorCodeToHttp("INVALID_REGEX")).toBe(400);
 		expect(errorCodeToHttp("SYMBOL_NOT_FOUND")).toBe(404);

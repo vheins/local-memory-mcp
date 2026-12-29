@@ -10,6 +10,10 @@
  * readiness is never aborted.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { addGitWorktree, createGitRepo } from "../fixtures/git-repo";
 
 const mocks = vi.hoisted(() => ({
 	evaluateAutoIndexTarget: vi.fn(),
@@ -126,5 +130,32 @@ describe("kickOffStartupAutoIndex (FEAT-DAEMON-002E)", () => {
 		await waitFor(() => registry.snapshot().capabilities.indexing.state === "degraded");
 		// Readiness for OTHER capabilities is untouched.
 		expect(registry.snapshot().capabilities.semantic.state).toBe("idle");
+	});
+
+	it("canonicalizes a linked-worktree CWD to the canonical repo root/name (issue #168)", async () => {
+		const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "startup-canonical-"));
+		try {
+			const repoRoot = createGitRepo(path.join(tempDir, "canonical-repo"));
+			const worktree = addGitWorktree(repoRoot, path.join(tempDir, "canonical-repo-feature"));
+			const canonicalRoot = fs.realpathSync.native(repoRoot);
+
+			evaluateAutoIndexTarget.mockReturnValue({ eligible: true, reason: "ok", markers: [".git"] });
+			autoIndexIfStale.mockResolvedValue({ status: "started" });
+			const registry = makeRegistry();
+
+			kickOffStartupAutoIndex({} as never, registry, { logTag: "[Test]", cwd: worktree });
+
+			await waitFor(() => autoIndexIfStale.mock.calls.length > 0);
+			expect(evaluateAutoIndexTarget).toHaveBeenCalledWith(canonicalRoot);
+			expect(registerRepo).toHaveBeenCalledWith("canonical-repo", canonicalRoot);
+			expect(autoIndexIfStale).toHaveBeenCalledWith(
+				"canonical-repo",
+				canonicalRoot,
+				expect.anything(),
+				expect.anything()
+			);
+		} finally {
+			fs.rmSync(tempDir, { recursive: true, force: true });
+		}
 	});
 });
