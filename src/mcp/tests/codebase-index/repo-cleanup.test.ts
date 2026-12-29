@@ -418,6 +418,80 @@ describe("repo scope cleanup (TASK-019C)", () => {
 		}
 	});
 
+	it("deletes superseded exploration observations deepest-first so the superseded_by self-FK never blocks chunked cleanup", async () => {
+		const db = await createTestStore();
+		try {
+			seedScope(db, REPO);
+			// Insert A then B so rowid(A) < rowid(B).
+			const [a] = db.explorationObservations.upsertMany(OWNER, REPO, [
+				{
+					subject: "subject-a",
+					fact: "fact a",
+					confidence: 0.9,
+					evidence: [{ file_path: "src/a.ts" }]
+				}
+			]);
+			const [b] = db.explorationObservations.upsertMany(OWNER, REPO, [
+				{
+					subject: "subject-b",
+					fact: "fact b",
+					confidence: 0.8,
+					evidence: [{ file_path: "src/b.ts" }]
+				}
+			]);
+			// Update the earlier row A via the id + supersedes_id path so the
+			// later row B points at A (B.superseded_by = A.id).
+			db.explorationObservations.upsertMany(
+				OWNER,
+				REPO,
+				[
+					{
+						subject: "subject-a",
+						fact: "fact a updated",
+						confidence: 0.95,
+						evidence: [{ file_path: "src/a.ts" }],
+						supersedes_id: b.observation.id
+					}
+				],
+				a.observation.id
+			);
+			const bRow = db.db
+				.prepare("SELECT superseded_by FROM observability.exploration_observations WHERE id = ?")
+				.get(b.observation.id) as { superseded_by: string | null };
+			expect(bRow.superseded_by).toBe(a.observation.id);
+			// Premise: rowid(A) < rowid(B), so a flat rowid-ordered chunk would try
+			// to delete the referenced parent A before its referrer B.
+			const rowids = (
+				db.db
+					.prepare("SELECT id FROM observability.exploration_observations WHERE repo = ? ORDER BY rowid")
+					.all(REPO) as Array<{ id: string }>
+			).map((row) => row.id);
+			expect(rowids.indexOf(a.observation.id)).toBeLessThan(rowids.indexOf(b.observation.id));
+
+			const seeded = countRepoScope(db, REPO);
+			expect(seeded.exploration_observations).toBe(EXPECTED_SEEDED_COUNTS.exploration_observations + 2);
+			expect(seeded.exploration_evidence).toBe(EXPECTED_SEEDED_COUNTS.exploration_evidence + 2);
+
+			// Dry-run parity.
+			const dry = await cleanupRepoScope(db, { repo: REPO, owner: OWNER }, { dryRun: true, chunkSize: 1 });
+			expect(dry.counts).toEqual(seeded);
+			expect(countRepoScope(db, REPO)).toEqual(seeded);
+
+			// chunkSize 1 forces leaf-first passes across the supersession chain.
+			const result = await cleanupRepoScope(db, { repo: REPO, owner: OWNER }, { chunkSize: 1 });
+			expect(result.counts).toEqual(seeded);
+			expect(result.totalRows).toBe(totalCleanupRows(seeded));
+			expect(countRepoScope(db, REPO)).toEqual(emptyCleanupCounts());
+
+			// A second run converges to an idempotent no-op.
+			const second = await cleanupRepoScope(db, { repo: REPO, owner: OWNER }, { chunkSize: 1 });
+			expect(second.counts).toEqual(emptyCleanupCounts());
+			expect(second.totalRows).toBe(0);
+		} finally {
+			db.close();
+		}
+	});
+
 	it("sweep prunes only missing-path scopes, respects maxRepos, and supports dry-run", async () => {
 		const db = await createTestStore();
 		try {

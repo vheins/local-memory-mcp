@@ -265,6 +265,39 @@ async function deleteSymbolsInBatches(db: SQLiteStore, repo: string, chunkSize: 
 }
 
 /**
+ * Delete all exploration observations of `repo`, deepest-first, in bounded batches.
+ *
+ * `exploration_observations.superseded_by` is a self-FK with no ON DELETE
+ * clause, so a flat rowid-ordered chunk can delete a parent while the row it
+ * superseded still points at it (SQLITE_CONSTRAINT_FOREIGNKEY). Each batch only
+ * deletes rows with no remaining referrer, peeling supersession chains from the
+ * leaf back until none remain; the FK holds at every statement boundary without
+ * disabling enforcement.
+ */
+async function deleteExplorationObservationsInBatches(
+	db: SQLiteStore,
+	repo: string,
+	chunkSize: number
+): Promise<number> {
+	const limit = Math.max(1, chunkSize);
+	const sql = `DELETE FROM ${Q_TABLE_EXPLORATION_OBSERVATIONS} WHERE rowid IN (
+		SELECT o.rowid FROM ${Q_TABLE_EXPLORATION_OBSERVATIONS} o
+		WHERE o.repo = ? AND NOT EXISTS (
+			SELECT 1 FROM ${Q_TABLE_EXPLORATION_OBSERVATIONS} c WHERE c.superseded_by = o.id
+		)
+		LIMIT ?
+	)`;
+	let deleted = 0;
+	for (;;) {
+		const changes = runImmediate(db, () => db.db.prepare(sql).run(repo, limit).changes);
+		deleted += changes;
+		if (changes === 0) break;
+		await yieldToEventLoop();
+	}
+	return deleted;
+}
+
+/**
  * Build operator VACUUM guidance for the files the cleanup touched.
  * Only file-backed paths are listed (an in-memory store has nothing to reclaim).
  */
@@ -382,12 +415,7 @@ export async function cleanupRepoScope(
 		[repo],
 		chunkSize
 	);
-	counts.exploration_observations = await deleteRepoRowsInBatches(
-		db,
-		Q_TABLE_EXPLORATION_OBSERVATIONS,
-		repo,
-		chunkSize
-	);
+	counts.exploration_observations = await deleteExplorationObservationsInBatches(db, repo, chunkSize);
 
 	// Phase 4 — KG graph (kg.db), batched in FK/trigger order: observations,
 	// relations (decrement trigger updates/cleans kg_degrees per deleted row),
