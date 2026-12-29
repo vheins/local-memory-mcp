@@ -1,5 +1,5 @@
 /**
- * Repo scope cleanup (TASK-019C).
+ * Repo scope cleanup (TASK-019C, TASK-020, TASK-021).
  *
  * Removes every row belonging to ONE repository scope without manual SQL:
  * pending codebase embedding/KG jobs, the derived codebase index (references,
@@ -12,12 +12,13 @@
  * files (`memory.db`, `codebase.db`, `observability.db`, `kg.db`) and WAL
  * transactions spanning files are NOT atomic, so the cleanup runs in ordered
  * phases — queue_jobs first (no stale job can re-embed a deleted scope), then
- * each file group in its own transaction, registry last. Every phase is
- * idempotent, so a retry after a mid-way failure converges.
+ * each file group in ordered batched transactions, registry last. Every phase
+ * is idempotent, so a retry after a mid-way failure converges.
  *
- * Bounded batches: derived/queue deletes run in `chunkSize`-row transactions
- * with an event-loop yield between them, so a large prune never freezes the
- * process or stretches one write-lock hold past the proper-lockfile heartbeat.
+ * Bounded batches: every multi-row table group (queue, derived codebase,
+ * exploration, KG) deletes in `chunkSize`-row transactions with an event-loop
+ * yield between them, so a large prune never freezes the process or stretches
+ * one write-lock hold past the proper-lockfile heartbeat.
  *
  * In-process concurrency (TASK-020): the store write lock is reentrant in the
  * same process and cleanup yields between batches, so an in-flight index run
@@ -222,6 +223,21 @@ async function deleteInBatches(db: SQLiteStore, sql: string, params: unknown[], 
 }
 
 /**
+ * Delete every row of a rowid table scoped by `repo` in bounded batches.
+ * Callers must pick a table with an implicit `rowid` (not WITHOUT ROWID).
+ */
+function deleteRepoRowsInBatches(db: SQLiteStore, table: string, repo: string, chunkSize: number): Promise<number> {
+	return deleteInBatches(
+		db,
+		`DELETE FROM ${table} WHERE rowid IN (
+			SELECT rowid FROM ${table} WHERE repo = ? LIMIT ?
+		)`,
+		[repo],
+		chunkSize
+	);
+}
+
+/**
  * Delete all symbols of `repo`, deepest-first, in bounded batches.
  *
  * `codebase_symbols.parent_symbol_id` is a self-FK: deleting a parent while a
@@ -352,38 +368,51 @@ export async function cleanupRepoScope(
 		chunkSize
 	);
 
-	// Phase 3 — exploration observations + evidence (observability.db), one transaction.
-	const exploration = runImmediate(db, () => {
-		const evidence = db.db
-			.prepare(
-				`DELETE FROM ${Q_TABLE_EXPLORATION_EVIDENCE}
-				 WHERE observation_id IN (SELECT id FROM ${Q_TABLE_EXPLORATION_OBSERVATIONS} WHERE repo = ?)`
+	// Phase 3 — exploration observations + evidence (observability.db), batched:
+	// evidence first (rows owned by this repo's observations), then observations.
+	counts.exploration_evidence = await deleteInBatches(
+		db,
+		`DELETE FROM ${Q_TABLE_EXPLORATION_EVIDENCE} WHERE rowid IN (
+			SELECT ev.rowid FROM ${Q_TABLE_EXPLORATION_EVIDENCE} ev
+			WHERE ev.observation_id IN (
+				SELECT o.id FROM ${Q_TABLE_EXPLORATION_OBSERVATIONS} o WHERE o.repo = ?
 			)
-			.run(repo).changes;
-		const observations = db.db
-			.prepare(`DELETE FROM ${Q_TABLE_EXPLORATION_OBSERVATIONS} WHERE repo = ?`)
-			.run(repo).changes;
-		return { evidence, observations };
-	});
-	counts.exploration_evidence = exploration.evidence;
-	counts.exploration_observations = exploration.observations;
+			LIMIT ?
+		)`,
+		[repo],
+		chunkSize
+	);
+	counts.exploration_observations = await deleteRepoRowsInBatches(
+		db,
+		Q_TABLE_EXPLORATION_OBSERVATIONS,
+		repo,
+		chunkSize
+	);
 
-	// Phase 4 — KG graph (kg.db), one transaction. Deleting relations fires the
-	// kg_degrees decrement trigger; the explicit degree delete clears leftovers.
-	const kg = runImmediate(db, () => {
-		const degreesBefore =
-			(db.db.prepare(`SELECT COUNT(*) AS c FROM ${Q_TABLE_KG_DEGREES} WHERE repo = ?`).get(repo) as { c: number })?.c ??
-			0;
-		const observations = db.db.prepare(`DELETE FROM ${Q_TABLE_OBSERVATIONS} WHERE repo = ?`).run(repo).changes;
-		const relations = db.db.prepare(`DELETE FROM ${Q_TABLE_RELATIONS} WHERE repo = ?`).run(repo).changes;
-		const entities = db.db.prepare(`DELETE FROM ${Q_TABLE_ENTITIES} WHERE repo = ?`).run(repo).changes;
-		db.db.prepare(`DELETE FROM ${Q_TABLE_KG_DEGREES} WHERE repo = ?`).run(repo);
-		return { observations, relations, entities, degrees: degreesBefore };
-	});
-	counts.kg_observations = kg.observations;
-	counts.kg_relations = kg.relations;
-	counts.kg_entities = kg.entities;
-	counts.kg_degrees = kg.degrees;
+	// Phase 4 — KG graph (kg.db), batched in FK/trigger order: observations,
+	// relations (decrement trigger updates/cleans kg_degrees per deleted row),
+	// entities (FTS delete trigger), then leftover kg_degrees rows. kg_degrees is
+	// WITHOUT ROWID, so it batches by its (repo, node) key instead of rowid.
+	const countDegrees = (): number => {
+		const row = db.db.prepare(`SELECT COUNT(*) AS c FROM ${Q_TABLE_KG_DEGREES} WHERE repo = ?`).get(repo) as
+			{ c: number } | undefined;
+		return row?.c ?? 0;
+	};
+	counts.kg_observations = await deleteRepoRowsInBatches(db, Q_TABLE_OBSERVATIONS, repo, chunkSize);
+	const degreesBefore = countDegrees();
+	counts.kg_relations = await deleteRepoRowsInBatches(db, Q_TABLE_RELATIONS, repo, chunkSize);
+	counts.kg_entities = await deleteRepoRowsInBatches(db, Q_TABLE_ENTITIES, repo, chunkSize);
+	await deleteInBatches(
+		db,
+		`DELETE FROM ${Q_TABLE_KG_DEGREES} WHERE repo = ? AND node IN (
+			SELECT node FROM ${Q_TABLE_KG_DEGREES} WHERE repo = ? LIMIT ?
+		)`,
+		[repo, repo],
+		chunkSize
+	);
+	// Trigger-driven decrements already removed some degree rows; count every
+	// degree row actually removed in this phase, not just the explicit deletes.
+	counts.kg_degrees = degreesBefore - countDegrees();
 
 	// Phase 5 — registry row last: while it exists, diagnostics still flag the
 	// scope if an earlier phase failed and the caller retries.

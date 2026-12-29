@@ -267,6 +267,81 @@ describe("repo scope cleanup (TASK-019C)", () => {
 		}
 	});
 
+	it("batches exploration and KG deletes in chunkSize:1 transactions and reports actual counts", async () => {
+		const db = await createTestStore();
+		try {
+			seedScope(db, REPO);
+			const now = new Date().toISOString();
+			db.explorationObservations.upsertMany(OWNER, REPO, [
+				{
+					subject: "subject-2",
+					fact: "fact two",
+					confidence: 0.8,
+					evidence: [{ file_path: "src/a.ts" }, { file_path: "src/b.ts" }]
+				},
+				{
+					subject: "subject-3",
+					fact: "fact three",
+					confidence: 0.7,
+					evidence: [{ file_path: "src/c.ts" }]
+				}
+			]);
+			db.knowledgeGraph.upsertEntity({
+				name: `ent_c_${REPO}`,
+				type: "concept",
+				description: null,
+				repo: REPO,
+				owner: OWNER,
+				created_at: now,
+				updated_at: now
+			});
+			db.knowledgeGraph.upsertRelation({
+				from_entity: `ent_b_${REPO}`,
+				to_entity: `ent_c_${REPO}`,
+				relation_type: "co_mentioned",
+				repo: REPO,
+				owner: OWNER,
+				created_at: now
+			});
+			db.knowledgeGraph.upsertRelation({
+				from_entity: `ent_c_${REPO}`,
+				to_entity: `ent_a_${REPO}`,
+				relation_type: "co_mentioned",
+				repo: REPO,
+				owner: OWNER,
+				created_at: now
+			});
+			db.knowledgeGraph.insertObservation({
+				id: randomUUID(),
+				entity_name: `ent_b_${REPO}`,
+				observation: `second observation for ${REPO}`,
+				repo: REPO,
+				owner: OWNER,
+				created_at: now
+			});
+
+			const seeded = countRepoScope(db, REPO);
+			expect(seeded.exploration_evidence).toBeGreaterThan(1);
+			expect(seeded.exploration_observations).toBeGreaterThan(1);
+			expect(seeded.kg_observations).toBeGreaterThan(1);
+			expect(seeded.kg_relations).toBeGreaterThan(1);
+			expect(seeded.kg_entities).toBeGreaterThan(1);
+			expect(seeded.kg_degrees).toBeGreaterThan(1);
+
+			// chunkSize 1 forces every exploration/KG table to delete across yields.
+			const result = await cleanupRepoScope(db, { repo: REPO, owner: OWNER }, { chunkSize: 1 });
+			expect(result.counts).toEqual(seeded);
+			expect(result.totalRows).toBe(totalCleanupRows(seeded));
+			expect(countRepoScope(db, REPO)).toEqual(emptyCleanupCounts());
+
+			const second = await cleanupRepoScope(db, { repo: REPO, owner: OWNER }, { chunkSize: 1 });
+			expect(second.totalRows).toBe(0);
+			expect(second.counts).toEqual(emptyCleanupCounts());
+		} finally {
+			db.close();
+		}
+	});
+
 	it("sweep prunes only missing-path scopes, respects maxRepos, and supports dry-run", async () => {
 		const db = await createTestStore();
 		try {
