@@ -28,6 +28,28 @@ import { resolveCanonicalRepoIdentity } from "../../utils/repo-identity";
 export const indexingRepos = new Set<string>();
 
 /**
+ * Canonical key for the in-flight indexing guard.
+ *
+ * Shared by index locking and destructive scope operations so both agree on
+ * the same repo identity. Surrounding whitespace is stripped to match the
+ * trimmed repo key used by cleanup/prune.
+ */
+export function canonicalRepoKey(repo: string): string {
+	return repo.trim();
+}
+
+/** Thrown when a repo already has an index run in flight. */
+export class IndexInProgressError extends Error {
+	readonly repo: string;
+
+	constructor(repo: string) {
+		super(`Index already in progress for repo: ${repo}. Concurrent indexing is not supported.`);
+		this.name = "IndexInProgressError";
+		this.repo = repo;
+	}
+}
+
+/**
  * Clear the module-level indexing guard.
  * Primarily used in test teardown to release locks between test runs.
  */

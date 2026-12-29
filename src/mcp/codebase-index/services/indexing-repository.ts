@@ -20,12 +20,16 @@ import { logger } from "../../utils/logger";
 
 // Import cache-level utilities
 import {
+	canonicalRepoKey,
 	checkRepoStaleness,
 	clearStalenessCache,
 	DEFAULT_BATCH_SIZE,
+	IndexInProgressError,
 	type FilePlan,
 	type StalenessResult
 } from "./indexing-cache";
+
+export { IndexInProgressError };
 
 // Import extracted sub-modules
 import { createIndexPlan } from "./indexing-planner";
@@ -39,16 +43,6 @@ import { recordIndexedRepo } from "./repo-registry";
 
 import { indexingRepos as _indexingRepos } from "./indexing-cache";
 const indexingRepos = _indexingRepos;
-
-// ── Error types ────────────────────────────────────────────────────────
-
-/** Thrown when attempting to index a repo that is already being indexed. */
-export class IndexInProgressError extends Error {
-	constructor(repo: string) {
-		super(`Index already in progress for repo: ${repo}. Concurrent indexing is not supported.`);
-		this.name = "IndexInProgressError";
-	}
-}
 
 // ── Public interfaces ──────────────────────────────────────────────────
 
@@ -150,12 +144,13 @@ export async function performIndexRepository(
 	const identity = resolveCanonicalRepoIdentity(repoPath);
 	const effectiveRepo = identity.isGitRepo ? identity.repoName : repo;
 	const effectiveRepoPath = identity.repoPath;
+	const repoKey = canonicalRepoKey(effectiveRepo);
 
 	// ── Thread safety check ──────────────────────────────────
-	if (indexingRepos.has(effectiveRepo)) {
-		throw new IndexInProgressError(effectiveRepo);
+	if (indexingRepos.has(repoKey)) {
+		throw new IndexInProgressError(repoKey);
 	}
-	indexingRepos.add(effectiveRepo);
+	indexingRepos.add(repoKey);
 
 	// ═══════════════════════════════════════════════════════════════
 	// try/finally (TASK-018): the lock MUST be released on EVERY exit
@@ -299,7 +294,7 @@ export async function performIndexRepository(
 			}
 		};
 	} finally {
-		indexingRepos.delete(effectiveRepo);
+		indexingRepos.delete(repoKey);
 		// Index writes landed (or failed) — drop the cached staleness result so
 		// the next index_status reflects the new last_indexed_at immediately.
 		clearStalenessCache(effectiveRepo);
@@ -345,7 +340,7 @@ export class CodebaseIndexServiceImpl implements CodebaseIndexService {
 		const base: IndexStatus = {
 			repo,
 			isIndexed: totalFiles > 0,
-			isIndexing: indexingRepos.has(repo),
+			isIndexing: indexingRepos.has(canonicalRepoKey(repo)),
 			lastIndexedAt,
 			totalFiles,
 			totalSymbols,

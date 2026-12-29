@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CodebaseIndexSchema, IndexRepoSchema, IndexStatusSchema } from "./schemas/index";
 import { cleanupRepoScope } from "../services/repo-cleanup";
+import { IndexInProgressError } from "../codebase-index/services/indexing-cache";
 import { diagnoseRepoRegistry } from "../codebase-index/services/repo-registry";
 import { SQLiteStore } from "../storage/sqlite";
 import { VectorStore } from "../types";
@@ -123,10 +124,24 @@ export async function handleCodebaseIndexPrune(params: Record<string, unknown>, 
 	const repo = validated.repo.trim();
 	const dryRun = validated.dryRun === true;
 
-	// Hold the exclusive write lock so an index run cannot recreate rows
-	// mid-phase while the cleanup yields between batches. The lock is reentrant
-	// (maintenance sweep already holds it when calling the cleanup service).
-	const result = await db.withExclusiveWrite(() => cleanupRepoScope(db, { repo, owner: validated.owner }, { dryRun }));
+	// Hold the exclusive write lock to exclude cross-process writers while the
+	// cleanup yields between batches. It is reentrant in-process (the maintenance
+	// sweep already holds it), so an in-flight index run is refused by
+	// cleanupRepoScope's shared indexingRepos guard instead.
+	let result: Awaited<ReturnType<typeof cleanupRepoScope>>;
+	try {
+		result = await db.withExclusiveWrite(() => cleanupRepoScope(db, { repo, owner: validated.owner }, { dryRun }));
+	} catch (err) {
+		if (err instanceof IndexInProgressError) {
+			return createMcpErrorResponse({
+				code: "INDEX_IN_PROGRESS",
+				message: `Repo prune refused: an index run is in progress for repo "${err.repo}". Dry-run is also refused while an index is in flight; retry after the index run completes.`,
+				retryable: true,
+				details: { repo: err.repo, dryRun }
+			});
+		}
+		throw err;
+	}
 
 	const lines: string[] = [];
 	lines.push(`## Repo Scope Prune: ${result.repo}${result.dryRun ? " (dry run — nothing deleted)" : ""}`);

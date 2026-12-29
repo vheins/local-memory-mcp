@@ -1,10 +1,11 @@
 /**
- * Repo scope cleanup tests (TASK-019C).
+ * Repo scope cleanup tests (TASK-019C + TASK-020).
  *
  * Covers the cleanup contract: dry-run counts without deletes, cascaded
  * deletion across derived codebase tables + FTS + queue_jobs + exploration +
  * KG + registry, durable knowledge preservation, idempotency, bounded chunked
- * deletion (self-FK parent/child symbols), missing-path orphan sweep, and the
+ * deletion (self-FK parent/child symbols), missing-path orphan sweep, the
+ * in-flight index guard (typed refusal + retryable INDEX_IN_PROGRESS), and the
  * unified `codebase-index` prune mode.
  */
 
@@ -14,6 +15,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { SQLiteStore, createTestStore } from "../../storage/sqlite";
+import { IndexInProgressError, indexingRepos } from "../../codebase-index/services/indexing-cache";
 import {
 	cleanupRepoScope,
 	countRepoScope,
@@ -152,6 +154,7 @@ const EXPECTED_SEEDED_COUNTS = {
 };
 
 afterEach(() => {
+	indexingRepos.clear();
 	while (tempDirs.length > 0) {
 		fs.rmSync(tempDirs.pop()!, { recursive: true, force: true });
 	}
@@ -335,6 +338,128 @@ describe("repo scope cleanup (TASK-019C)", () => {
 			expect(lockSpy).toHaveBeenCalledTimes(2);
 		} finally {
 			lockSpy.mockRestore();
+			db.close();
+		}
+	});
+
+	it("refuses prune (dry-run and delete) while a canonical index lock is held, then succeeds after release", async () => {
+		const db = await createTestStore();
+		try {
+			seedScope(db, REPO);
+			indexingRepos.add(REPO);
+			try {
+				// The guard keys on the shared canonical key (trimmed repo name).
+				await expect(cleanupRepoScope(db, { repo: `  ${REPO}  `, owner: OWNER })).rejects.toThrow(IndexInProgressError);
+				await expect(cleanupRepoScope(db, { repo: REPO, owner: OWNER }, { dryRun: true })).rejects.toThrow(
+					IndexInProgressError
+				);
+				expect(countRepoScope(db, REPO)).toEqual(EXPECTED_SEEDED_COUNTS);
+			} finally {
+				indexingRepos.delete(REPO);
+			}
+
+			const result = await cleanupRepoScope(db, { repo: REPO, owner: OWNER });
+			expect(result.counts).toEqual(EXPECTED_SEEDED_COUNTS);
+			expect(countRepoScope(db, REPO)).toEqual(emptyCleanupCounts());
+		} finally {
+			indexingRepos.delete(REPO);
+			db.close();
+		}
+	});
+
+	it("maps the in-flight index guard to a retryable INDEX_IN_PROGRESS tool error without deleting", async () => {
+		const db = await createTestStore();
+		const lockSpy = vi.spyOn(db, "withExclusiveWrite").mockImplementation(async (fn) => fn());
+		try {
+			seedScope(db, REPO);
+			const vectors = noopVectorStore();
+			indexingRepos.add(REPO);
+			try {
+				const blocked = await handleCodebaseIndex({ owner: OWNER, repo: REPO, action: "prune" }, db, vectors);
+				expect(blocked.isError).toBe(true);
+				expect(blocked.structuredContent).toMatchObject({
+					schema: "tool-error",
+					code: "INDEX_IN_PROGRESS",
+					retryable: true,
+					details: { repo: REPO, dryRun: false }
+				});
+				expect(countRepoScope(db, REPO)).toEqual(EXPECTED_SEEDED_COUNTS);
+
+				const blockedDry = await handleCodebaseIndex(
+					{ owner: OWNER, repo: REPO, action: "prune", dryRun: true },
+					db,
+					vectors
+				);
+				expect(blockedDry.isError).toBe(true);
+				expect(blockedDry.structuredContent).toMatchObject({
+					schema: "tool-error",
+					code: "INDEX_IN_PROGRESS",
+					retryable: true,
+					details: { repo: REPO, dryRun: true }
+				});
+				expect(countRepoScope(db, REPO)).toEqual(EXPECTED_SEEDED_COUNTS);
+			} finally {
+				indexingRepos.delete(REPO);
+			}
+
+			const ok = await handleCodebaseIndex({ owner: OWNER, repo: REPO, action: "prune" }, db, vectors);
+			expect(ok.isError).toBe(false);
+			expect(ok.structuredContent).toMatchObject({ dryRun: false, counts: EXPECTED_SEEDED_COUNTS });
+			expect(countRepoScope(db, REPO)).toEqual(emptyCleanupCounts());
+		} finally {
+			indexingRepos.delete(REPO);
+			lockSpy.mockRestore();
+			db.close();
+		}
+	});
+
+	it("sweep records an in-flight repo in errors, leaves its registry row, and still prunes other missing-path scopes", async () => {
+		const db = await createTestStore();
+		try {
+			const goneDirA = path.join(makeTempDir(), "gone-a");
+			const goneDirB = path.join(makeTempDir(), "gone-b");
+			fs.mkdirSync(goneDirA, { recursive: true });
+			fs.mkdirSync(goneDirB, { recursive: true });
+
+			const inFlightRepo = "sweep-in-flight";
+			const pruneableRepo = "sweep-pruneable";
+			seedScope(db, inFlightRepo);
+			seedScope(db, pruneableRepo);
+			const now = new Date().toISOString();
+			db.repoRegistry.upsert({
+				repo: inFlightRepo,
+				repoPath: goneDirA,
+				owner: OWNER,
+				lastIndexedAt: now
+			});
+			db.repoRegistry.upsert({
+				repo: pruneableRepo,
+				repoPath: goneDirB,
+				owner: OWNER,
+				lastIndexedAt: now
+			});
+			fs.rmSync(goneDirA, { recursive: true, force: true });
+			fs.rmSync(goneDirB, { recursive: true, force: true });
+
+			indexingRepos.add(inFlightRepo);
+			try {
+				const result = await sweepOrphanedRepoScopes(db, { maxRepos: 2 });
+				expect(result.processed).toEqual([pruneableRepo]);
+				expect(result.errors).toHaveLength(1);
+				expect(result.errors[0].repo).toBe(inFlightRepo);
+				expect(result.errors[0].error).toContain("Index already in progress");
+
+				// In-flight scope, counts and registry row are untouched for a later run.
+				expect(countRepoScope(db, inFlightRepo)).toEqual(EXPECTED_SEEDED_COUNTS);
+				expect(db.repoRegistry.getByRepo(inFlightRepo)).not.toBeNull();
+				// Sibling missing-path scope was still pruned.
+				expect(countRepoScope(db, pruneableRepo)).toEqual(emptyCleanupCounts());
+				expect(db.repoRegistry.getByRepo(pruneableRepo)).toBeNull();
+			} finally {
+				indexingRepos.delete(inFlightRepo);
+			}
+		} finally {
+			indexingRepos.delete(REPO);
 			db.close();
 		}
 	});

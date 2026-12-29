@@ -16,7 +16,7 @@ import type { ParserPool } from "../parser";
 // Import from sub-modules
 import { CodebaseIndexServiceImpl, type CodebaseIndexService } from "./indexing-repository";
 
-import { indexingRepos, getLastIndexedAt } from "./indexing-cache";
+import { canonicalRepoKey, indexingRepos, getLastIndexedAt } from "./indexing-cache";
 import { TTL_MS_PER_DAY } from "../../utils/constants";
 import { containIndexRepositoryFailure } from "./auto-index-guard";
 import { resolveCanonicalRepoIdentity } from "../../utils/repo-identity";
@@ -98,7 +98,7 @@ export async function autoIndexIfStale(
 	const canonicalPath = identity.repoPath;
 
 	// ── Thread-safety: prevent duplicate triggers ────────────────────
-	if (indexingRepos.has(canonicalRepo)) {
+	if (indexingRepos.has(canonicalRepoKey(canonicalRepo))) {
 		return {
 			status: "already_indexing",
 			reason: `Index already in progress for repo: ${canonicalRepo}`

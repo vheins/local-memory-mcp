@@ -18,9 +18,16 @@
  * Bounded batches: derived/queue deletes run in `chunkSize`-row transactions
  * with an event-loop yield between them, so a large prune never freezes the
  * process or stretches one write-lock hold past the proper-lockfile heartbeat.
+ *
+ * In-process concurrency (TASK-020): the store write lock is reentrant in the
+ * same process and cleanup yields between batches, so an in-flight index run
+ * could write scope rows mid-prune. Cleanup therefore refuses with a typed
+ * {@link IndexInProgressError} when `indexingRepos` holds the canonical repo
+ * key — before counting or deleting any row.
  */
 import type { SQLiteStore } from "../storage/sqlite";
 import { runWithSqliteWriteRetry } from "../storage/base";
+import { canonicalRepoKey, IndexInProgressError, indexingRepos } from "../codebase-index/services/indexing-cache";
 import {
 	Q_TABLE_CODEBASE_FILES,
 	Q_TABLE_CODEBASE_REFERENCES,
@@ -274,19 +281,29 @@ export function buildRepoCleanupVacuumGuidance(db: SQLiteStore, totalRows: numbe
  * Remove (or dry-run count) every row of one repo scope.
  *
  * Callers that mutate should hold the store's exclusive write lock
- * (`db.withExclusiveWrite`) so a concurrent indexer cannot recreate rows
- * mid-phase; the maintenance sweep already runs inside that lock.
+ * (`db.withExclusiveWrite`) to exclude cross-process writers; the maintenance
+ * sweep already runs inside that lock. Because that lock is reentrant in-process
+ * and cleanup yields between batches, this function independently refuses with
+ * {@link IndexInProgressError} while an index run holds the canonical repo key
+ * in `indexingRepos` — both dry-run and delete are refused, before any row is
+ * counted or removed.
  */
 export async function cleanupRepoScope(
 	db: SQLiteStore,
 	scope: RepoCleanupScope,
 	options: RepoCleanupOptions = {}
 ): Promise<RepoCleanupResult> {
-	const repo = scope.repo.trim();
+	const repo = canonicalRepoKey(scope.repo);
 	if (!repo) throw new Error("cleanupRepoScope requires a non-empty repo");
 	const owner = (scope.owner ?? "").trim();
 	const dryRun = options.dryRun === true;
 	const chunkSize = Math.max(1, options.chunkSize ?? REPO_CLEANUP_CHUNK_SIZE);
+
+	// Refuse before any count/delete while an index run is in flight for this
+	// scope; the shared canonical key matches the index lock's key.
+	if (indexingRepos.has(repo)) {
+		throw new IndexInProgressError(repo);
+	}
 
 	if (dryRun) {
 		const counts = countRepoScope(db, repo);
