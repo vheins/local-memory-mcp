@@ -69,7 +69,7 @@ export interface RepoCleanupCounts {
 export interface RepoCleanupScope {
 	/** Canonical repo name — the deletion key across every table that carries `repo`. */
 	repo: string;
-	/** Scope owner (recorded/echoed; repo tables are not split by owner). */
+	/** Recorded/echoed only (not a filter): prune deletes every row carrying `repo` across all owners (codebase/registry/KG tables are repo-keyed by design). */
 	owner?: string;
 }
 

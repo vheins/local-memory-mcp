@@ -5,7 +5,7 @@ import { normalizeRepo } from "../../utils/normalize";
  * Unified codebase-index schema (replaces index_repository / index_status).
  *
  * Auto-infer rules (ADR-005):
- *   `action:"prune"`    → PRUNE (remove one repo scope; `dryRun:true` previews)
+ *   `action:"prune"`    → PRUNE (remove every row carrying `repo` across all owners; `dryRun:true` previews counts)
  *   `action:"registry"` → REGISTRY (persisted repo registry + diagnostics)
  *   `repoPath` + `repo` → INDEX (tree-sitter scan)
  *   `repo` alone        → STATUS (freshness + count)
@@ -43,9 +43,10 @@ export const CodebaseIndexSchema = z.object({
 		.enum(["prune", "registry"])
 		.optional()
 		.describe(
-			"Explicit action. `prune` removes one repo scope: requires repo (owner identifies the scope and is echoed); " +
+			"Explicit action. `prune` deletes every row carrying `repo` across all owners: requires repo; `owner` is " +
+				"recorded/echoed only (not a filter), because codebase/registry/KG tables are repo-keyed by design; " +
 				"deletes codebase_references, codebase_symbols (+ FTS via trigger), codebase_files, codebase_symbol queue_jobs, " +
-				"exploration_evidence + exploration_observations, KG observations/relations/entities/kg_degrees and the " +
+				"exploration_evidence + exploration_observations (for every owner), KG observations/relations/entities/kg_degrees and the " +
 				"repo_registry row; memories/tasks/standards/handoffs/claims are preserved; idempotent (repeat run reports 0). " +
 				"`registry` returns the persisted repo registry with missing-path and duplicate-canonical-scope diagnostics. " +
 				"Omit for auto-infer: repoPath + repo → index, repo alone → status."
@@ -54,7 +55,7 @@ export const CodebaseIndexSchema = z.object({
 		.boolean()
 		.optional()
 		.describe(
-			"For action:'prune' only. true → return per-table row counts without deleting anything; " +
+			"For action:'prune' only. true → preview per-table row counts before execution without deleting anything; " +
 				"false or omitted → perform the delete. Idempotent: a repeat run reports 0 rows. " +
 				"Result carries per-table counts plus VACUUM guidance for reclaiming freed pages."
 		),
