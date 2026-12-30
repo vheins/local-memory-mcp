@@ -155,22 +155,42 @@ function deriveCanonicalRoot(toplevel: string, commonDir: string): string {
 }
 
 /**
+ * Derive the main repository root from a linked worktree `.git` pointer path
+ * (`<mainRoot>/.git/worktrees/<name>`). Matches normalized path segments, so
+ * forward-slash gitdir paths written by git on Windows match too.
+ *
+ * @param gitDir Resolved gitdir path from the worktree `.git` pointer file.
+ * @returns Main repository root, or null when the path is not a worktrees entry.
+ */
+function worktreeMainRootFromGitDir(gitDir: string): string | null {
+	const root = path.parse(gitDir).root;
+	const segments = gitDir
+		.slice(root.length)
+		.split(/[\\/]+/)
+		.filter((segment) => segment.length > 0);
+
+	let worktreesIdx = -1;
+	for (let i = segments.length - 2; i >= 1; i--) {
+		if (segments[i] === ".git" && segments[i + 1] === "worktrees") {
+			worktreesIdx = i + 1;
+			break;
+		}
+	}
+	// Require at least one main-root segment before `.git` and a worktree name
+	// after `worktrees`.
+	if (worktreesIdx < 2 || worktreesIdx >= segments.length - 1) return null;
+
+	return path.join(root, ...segments.slice(0, worktreesIdx - 1));
+}
+
+/**
  * Filesystem-only fallback when git is unavailable or the probe failed. Uses
- * the `.git` entry we already located: a nested path maps to that ancestor; a
- * `.git` file under `.git/worktrees/` marks a linked worktree.
+ * the `.git` entry we already located: a `.git` file under `.git/worktrees/`
+ * marks a linked worktree (at its root or a nested path inside it); a nested
+ * path maps to that ancestor root.
  */
 function fallbackFromGitEntry(gitAncestor: string, requestedPath: string): CanonicalRepoIdentity {
-	if (!samePath(gitAncestor, requestedPath)) {
-		return {
-			requestedPath,
-			repoPath: gitAncestor,
-			repoName: path.basename(gitAncestor),
-			isGitRepo: true,
-			isWorktree: false,
-			isNested: true
-		};
-	}
-
+	const isNested = !samePath(gitAncestor, requestedPath);
 	const dotGit = path.join(gitAncestor, ".git");
 	if (statSafe(dotGit)?.isFile()) {
 		try {
@@ -178,17 +198,15 @@ function fallbackFromGitEntry(gitAncestor: string, requestedPath: string): Canon
 			const match = content.match(/^gitdir:\s*(.+)$/m);
 			if (match) {
 				const gitDir = path.resolve(gitAncestor, match[1].trim());
-				const marker = `${path.sep}.git${path.sep}worktrees${path.sep}`;
-				const idx = gitDir.indexOf(marker);
-				if (idx > 0) {
-					const mainRoot = gitDir.slice(0, idx);
+				const mainRoot = worktreeMainRootFromGitDir(gitDir);
+				if (mainRoot) {
 					return {
 						requestedPath,
 						repoPath: mainRoot,
 						repoName: path.basename(mainRoot),
 						isGitRepo: true,
 						isWorktree: true,
-						isNested: false
+						isNested
 					};
 				}
 			}
@@ -203,7 +221,7 @@ function fallbackFromGitEntry(gitAncestor: string, requestedPath: string): Canon
 		repoName: path.basename(gitAncestor),
 		isGitRepo: true,
 		isWorktree: false,
-		isNested: false
+		isNested
 	};
 }
 
