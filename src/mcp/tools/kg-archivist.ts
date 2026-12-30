@@ -21,8 +21,17 @@ export {
 	type KgObservationDomain,
 	// relations
 	saveTaskRelations,
+	prepareTaskRelations,
+	applyTaskRelations,
 	saveStandardRelations,
+	prepareStandardRelations,
+	applyStandardRelations,
 	saveCodebaseRelations,
+	applyCodebaseRelations,
+	type PreparedTaskRelations,
+	type TaskRelationsOptions,
+	type PreparedStandardRelations,
+	type StandardRelationsInput,
 	// query
 	kgQuery,
 	fetchKgContext,

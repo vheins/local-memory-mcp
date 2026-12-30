@@ -41,6 +41,7 @@ import {
 import type { WorkerCounters } from "./counters";
 import { recordNoOpComplete } from "./counters";
 import { isBusyError } from "./sqlite-busy";
+import { isWriteLockTimeoutError } from "../../storage/write-lock";
 import { timeEmbedBatch } from "./latency";
 import type { DurationSeries } from "../../utils/metrics";
 
@@ -184,19 +185,21 @@ export async function drainClaimedBatch(options: {
 				outbox.complete(job.id, job.locked_by ?? "");
 				counters.processed++;
 			} catch (err) {
-				if (isBusyError(err)) {
-					// Transient lock contention (TASK-457): writeVector (or
-					// the complete right after it) hit SQLITE_BUSY. This is
-					// NOT a job failure — counting it as an attempt would
-					// move a healthy job toward poison after just 5 lock-out
-					// windows (EMBEDDING_QUEUE_POISON_THRESHOLD). Release the
-					// claim (attempts/backoff untouched) so the next cycle
-					// retries the same snapshot, and never increment failed.
-					logger.warn("[EmbeddingWorker] job deferred (database busy) — requeued", {
+				if (isBusyError(err) || isWriteLockTimeoutError(err)) {
+					// Transient lock contention (TASK-457 / TASK-449):
+					// writeVector (or the complete right after it) hit
+					// SQLITE_BUSY, or another process held the exclusive
+					// proper-lockfile past its retry window (WriteLock.acquire
+					// timeout). Neither is a job failure — counting it as an
+					// attempt would move a healthy job toward poison after just
+					// 5 lock-out windows (EMBEDDING_QUEUE_POISON_THRESHOLD).
+					// Release the claim (attempts/backoff untouched) so the next
+					// cycle retries the same snapshot, and never increment failed.
+					logger.warn("[EmbeddingWorker] job deferred (lock contention) — requeued", {
 						job: job.id,
 						error: String(err)
 					});
-					runOutboxWrite(() => outbox.release(job.id, job.locked_by ?? ""), "release-busy");
+					runOutboxWrite(() => outbox.release(job.id, job.locked_by ?? ""), "release-contention");
 					continue;
 				}
 				counters.failed++;

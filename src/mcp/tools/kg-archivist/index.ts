@@ -1,6 +1,19 @@
 export { extractEntities, saveExtractions, type ExtractedEntity } from "./extract";
 export { observationText, type KgObservationDomain } from "./observation-text";
-export { saveTaskRelations, saveStandardRelations, saveCodebaseRelations } from "./relations";
+export {
+	saveTaskRelations,
+	prepareTaskRelations,
+	applyTaskRelations,
+	saveStandardRelations,
+	prepareStandardRelations,
+	applyStandardRelations,
+	saveCodebaseRelations,
+	applyCodebaseRelations,
+	type PreparedTaskRelations,
+	type TaskRelationsOptions,
+	type PreparedStandardRelations,
+	type StandardRelationsInput
+} from "./relations";
 export {
 	kgQuery,
 	fetchKgContext,

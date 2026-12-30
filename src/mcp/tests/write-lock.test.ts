@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { WriteLock, isRecoverableLockError } from "../storage/write-lock";
+import {
+	WriteLock,
+	WRITE_LOCK_TIMEOUT_CODE,
+	isRecoverableLockError,
+	isWriteLockTimeoutError
+} from "../storage/write-lock";
 import lockfile from "proper-lockfile";
 import fs from "fs";
 
@@ -129,8 +134,22 @@ describe("WriteLock", () => {
 			const lock = new WriteLock(dbPath);
 
 			// Two consecutive failures (1 retry) must NOT escape as the raw
-			// proper-lockfile error; it is wrapped with recovery guidance.
-			await expect(lock.acquire()).rejects.toThrow(/Failed to acquire exclusive write lock.*stale threshold/s);
+			// proper-lockfile error; it is wrapped with recovery guidance and
+			// tagged with a recognizable transient-contention code so worker
+			// callers can defer instead of failing the job (TASK-449).
+			let thrown: unknown;
+			try {
+				await lock.acquire();
+			} catch (err) {
+				thrown = err;
+			}
+			expect(thrown).toBeInstanceOf(Error);
+			expect((thrown as Error).message).toMatch(/Failed to acquire exclusive write lock.*stale threshold/s);
+			expect(thrown).toMatchObject({ code: WRITE_LOCK_TIMEOUT_CODE });
+			expect(isWriteLockTimeoutError(thrown)).toBe(true);
+			expect(isWriteLockTimeoutError({ code: WRITE_LOCK_TIMEOUT_CODE })).toBe(true);
+			expect(isWriteLockTimeoutError(new Error("Failed to acquire exclusive write lock"))).toBe(false);
+			expect(isWriteLockTimeoutError(null)).toBe(false);
 			expect(lockfile.lock).toHaveBeenCalledTimes(2);
 		});
 

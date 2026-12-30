@@ -38,6 +38,19 @@ const LOCK_RETRY_COUNT = 250; // 250 * 200ms = 50s max wait
  */
 const LOCK_ACQUIRE_RETRIES = 1;
 
+/** Error code on `WriteLock` acquire-timeout failures (transient contention, TASK-449). */
+export const WRITE_LOCK_TIMEOUT_CODE = "ELOCKTIMEOUT";
+
+/**
+ * True when `error` is a `WriteLock.acquire` timeout — another process held the
+ * exclusive lock past the retry window. That is transient lock contention, not
+ * a failure of the caller's work, so callers may defer and retry (TASK-449).
+ */
+export function isWriteLockTimeoutError(error: unknown): boolean {
+	if (error === null || typeof error !== "object") return false;
+	return (error as { code?: unknown }).code === WRITE_LOCK_TIMEOUT_CODE;
+}
+
 /**
  * Whether a lock error is a RECOVERABLE acquisition/refresh failure that a
  * release-and-retry can clear, as opposed to a genuine programming error.
@@ -223,14 +236,16 @@ export class WriteLock {
 			}
 		}
 
-		throw new Error(
+		const timeoutError = new Error(
 			`Failed to acquire exclusive write lock at ${this.lockTarget} after ${
 				LOCK_ACQUIRE_RETRIES + 1
 			} attempt(s): ${lastError instanceof Error ? lastError.message : String(lastError)}. ` +
 				"Another process may hold the lock, or a stale lockfile could not be refreshed. " +
 				"Retry the operation; if it persists, stop the other local-memory-mcp process or delete the stale " +
 				`lockfile (${this.lockTarget}.lock).`
-		);
+		) as Error & { code?: string };
+		timeoutError.code = WRITE_LOCK_TIMEOUT_CODE;
+		throw timeoutError;
 	}
 
 	/**

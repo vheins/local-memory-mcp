@@ -3,6 +3,7 @@ import { createTestStore, SQLiteStore } from "../storage/sqlite";
 import { Outbox, enqueueTask, enqueueMemory, enqueueCodebaseSymbols } from "../embedding-queue/outbox";
 import { codebaseEntityId } from "../embedding-queue/enqueue";
 import { EmbeddingWorker, isBusyError } from "../embedding-queue/worker";
+import { WriteLock, WRITE_LOCK_TIMEOUT_CODE, isWriteLockTimeoutError } from "../storage/write-lock";
 import { RealVectorStore } from "../storage/vectors";
 import { observationText } from "../tools/kg-archivist";
 import { handleTaskDelete } from "../tools/task.delete";
@@ -637,6 +638,56 @@ describe("EmbeddingWorker — SQLITE_BUSY is never a job failure (TASK-457 anti-
 	});
 });
 
+describe("EmbeddingWorker — exclusive-lock timeout is transient contention (TASK-449)", () => {
+	let db: SQLiteStore;
+
+	beforeEach(async () => {
+		db = await createTestStore();
+	});
+
+	afterEach(() => {
+		db.close();
+	});
+
+	it("classifies the WriteLock acquire timeout code as transient contention", () => {
+		expect(isWriteLockTimeoutError({ code: WRITE_LOCK_TIMEOUT_CODE })).toBe(true);
+		// Plain errors / other codes stay real failures — only the explicit
+		// timeout code is transient.
+		expect(isWriteLockTimeoutError(new Error("Failed to acquire exclusive write lock"))).toBe(false);
+		expect(isWriteLockTimeoutError({ code: "SQLITE_BUSY" })).toBe(false);
+		expect(isWriteLockTimeoutError(null)).toBe(false);
+	});
+
+	it("a lock held by another holder defers the job: released, attempts unchanged, no poison", async () => {
+		const task = makeTask();
+		db.tasks.insertTask(task);
+		enqueueTask(db, task);
+
+		// Simulate another process holding the exclusive write lock: the
+		// WriteLock acquire rejects with its coded timeout error.
+		const lockSpy = vi
+			.spyOn(WriteLock.prototype, "withExclusiveLock")
+			.mockRejectedValue(
+				Object.assign(new Error("Failed to acquire exclusive write lock"), { code: WRITE_LOCK_TIMEOUT_CODE })
+			);
+		const worker = makeWorker(db);
+		try {
+			const claimed = await worker.runOnce();
+			expect(claimed).toBe(1);
+		} finally {
+			lockSpy.mockRestore();
+		}
+
+		// The claimed job is released for a retry, NOT failed/poisoned.
+		const row = getJob(db, "task", task.id)!;
+		expect(row.status).toBe("pending");
+		expect(row.attempts).toBe(0);
+		expect(row.locked_by).toBeNull();
+		expect(row.lease_until).toBeNull();
+		expect(worker.getStats().failed).toBe(0);
+	});
+});
+
 describe("EmbeddingWorker — codebase owner threading (FIX-OWNER-CODEBASE)", () => {
 	let db: SQLiteStore;
 	let worker: EmbeddingWorker;
@@ -650,16 +701,16 @@ describe("EmbeddingWorker — codebase owner threading (FIX-OWNER-CODEBASE)", ()
 		db.close();
 	});
 
-	it("threads the caller's owner into the codebase KG rows instead of hardcoding \"\"", async () => {
+	it('threads the caller\'s owner into the codebase KG rows instead of hardcoding ""', async () => {
 		const FILE = "src/order.ts";
 		const entityId = codebaseEntityId(REPO, FILE);
 		db.codebaseFiles.upsertFile({ repo: REPO, file_path: FILE, language: "typescript" });
 		db.codebaseSymbols.bulkUpsertSymbols(makeCodebaseSymbols(FILE));
 		db.codebaseReferences.bulkUpsertReferences(REPO, makeCodebaseRefs(FILE));
 
-		expect(
-			enqueueCodebaseSymbols(db, REPO, FILE, makeCodebaseSymbols(FILE), makeCodebaseRefs(FILE), "vheins")
-		).toBe(true);
+		expect(enqueueCodebaseSymbols(db, REPO, FILE, makeCodebaseSymbols(FILE), makeCodebaseRefs(FILE), "vheins")).toBe(
+			true
+		);
 		await worker.runOnce();
 
 		// Every KG row the codebase job writes carries the threaded owner —
@@ -671,20 +722,22 @@ describe("EmbeddingWorker — codebase owner threading (FIX-OWNER-CODEBASE)", ()
 			[REPO]
 		);
 		expect(ownerless).toBe(0);
-		expect(
-			countRows(db, "SELECT COUNT(*) as cnt FROM relations WHERE repo = ? AND owner != 'vheins'", [REPO])
-		).toBe(0);
-		expect(
-			countRows(db, "SELECT COUNT(*) as cnt FROM observations WHERE repo = ? AND owner != 'vheins'", [REPO])
-		).toBe(0);
+		expect(countRows(db, "SELECT COUNT(*) as cnt FROM relations WHERE repo = ? AND owner != 'vheins'", [REPO])).toBe(0);
+		expect(countRows(db, "SELECT COUNT(*) as cnt FROM observations WHERE repo = ? AND owner != 'vheins'", [REPO])).toBe(
+			0
+		);
 		// And at least one row of each kind WAS written with the owner (guards
 		// against a vacuous pass where nothing was written at all).
-		expect(countRows(db, "SELECT COUNT(*) as cnt FROM entities WHERE repo = ? AND owner = 'vheins'", [REPO])).toBeGreaterThan(0);
-		expect(countRows(db, "SELECT COUNT(*) as cnt FROM relations WHERE repo = ? AND owner = 'vheins'", [REPO])).toBeGreaterThan(0);
+		expect(
+			countRows(db, "SELECT COUNT(*) as cnt FROM entities WHERE repo = ? AND owner = 'vheins'", [REPO])
+		).toBeGreaterThan(0);
+		expect(
+			countRows(db, "SELECT COUNT(*) as cnt FROM relations WHERE repo = ? AND owner = 'vheins'", [REPO])
+		).toBeGreaterThan(0);
 		expect(getJob(db, "codebase_symbol", entityId)!.status).toBe("done");
 	});
 
-	it("still falls back to \"\" when the caller has no owner (rootless CLI index)", async () => {
+	it('still falls back to "" when the caller has no owner (rootless CLI index)', async () => {
 		const FILE = "src/order.ts";
 		const entityId = codebaseEntityId(REPO, FILE);
 		db.codebaseFiles.upsertFile({ repo: REPO, file_path: FILE, language: "typescript" });
@@ -695,7 +748,9 @@ describe("EmbeddingWorker — codebase owner threading (FIX-OWNER-CODEBASE)", ()
 		await worker.runOnce();
 
 		expect(
-			countRows(db, "SELECT COUNT(*) as cnt FROM entities WHERE repo = ? AND owner = '' AND name = 'OrderService'", [REPO])
+			countRows(db, "SELECT COUNT(*) as cnt FROM entities WHERE repo = ? AND owner = '' AND name = 'OrderService'", [
+				REPO
+			])
 		).toBe(1);
 		expect(getJob(db, "codebase_symbol", entityId)!.status).toBe("done");
 	});

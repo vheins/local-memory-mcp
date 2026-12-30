@@ -28,7 +28,7 @@ import {
 	totalCleanupRows
 } from "../../services/repo-cleanup";
 import { handleCodebaseIndex } from "../../tools/codebase-index-sdk";
-import { enqueueCodebaseSymbols } from "../../embedding-queue/outbox";
+import { enqueueCodebaseSymbols, enqueueStandard, enqueueTask } from "../../embedding-queue/outbox";
 import { codebaseEntityId } from "../../embedding-queue/enqueue";
 import { makeMemory, makeStandard, makeTask, makeWorker, getJob } from "../embedding-queue.helpers";
 import type { VectorStore, CodebaseSymbolInsert, CodebaseReferenceInsert } from "../../types";
@@ -40,6 +40,16 @@ const extractionGate = vi.hoisted(() => ({
 	pause: false,
 	reached: null as (() => void) | null,
 	release: null as (() => void) | null
+}));
+
+// TASK-449 race seam: when a standard/task relation extraction runs while a
+// prune is pending, hold it until the prune settles. On the old code path
+// relation extraction awaited INSIDE the exclusive lock, so the prune ran
+// mid-lock and late KG writes landed after the delete; with extraction hoisted
+// before the lock the prune settles after the synchronous lock section.
+const relationRace = vi.hoisted(() => ({
+	armed: false,
+	pendingPrune: null as Promise<unknown> | null
 }));
 
 vi.mock("../../tools/kg-archivist", async (importOriginal) => {
@@ -55,6 +65,19 @@ vi.mock("../../tools/kg-archivist", async (importOriginal) => {
 				});
 			}
 			return actual.saveExtractions(...args);
+		}
+	};
+});
+
+vi.mock("../../tools/kg-archivist/extract", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../../tools/kg-archivist/extract")>();
+	return {
+		...actual,
+		extractEntities: async (content: string) => {
+			if (relationRace.armed && relationRace.pendingPrune) {
+				await relationRace.pendingPrune;
+			}
+			return actual.extractEntities(content);
 		}
 	};
 });
@@ -839,7 +862,12 @@ describe("repo scope cleanup — claimed job racing prune (TASK-446)", () => {
 			db.repoRegistry.upsert({ repo: REPO, repoPath: path.join("/tmp", REPO), owner: OWNER, lastIndexedAt: now });
 			expect(enqueueCodebaseSymbols(db, REPO, FILE, symbols, refs, OWNER)).toBe(true);
 
-			const lockSpy = vi.spyOn(db, "withExclusiveWrite").mockImplementation(async (fn) => fn());
+			let lockCallbackAsync: boolean | null = null;
+			const lockSpy = vi.spyOn(db, "withExclusiveWrite").mockImplementation(async (fn) => {
+				const result = fn();
+				lockCallbackAsync = result instanceof Promise;
+				return await result;
+			});
 			const worker = makeWorker(db);
 			try {
 				extractionGate.pause = true;
@@ -868,8 +896,10 @@ describe("repo scope cleanup — claimed job racing prune (TASK-446)", () => {
 				expect(after.kg_degrees).toBe(0);
 				expect(after.queue_jobs).toBe(0);
 				expect(getJob(db, "codebase_symbol", entityId)).toBeUndefined();
-				// The KG write ran through the exclusive write lock.
+				// The KG write ran through the exclusive write lock and its
+				// callback was synchronous (no await inside — TASK-449).
 				expect(lockSpy).toHaveBeenCalledTimes(1);
+				expect(lockCallbackAsync).toBe(false);
 			} finally {
 				lockSpy.mockRestore();
 			}
@@ -880,4 +910,92 @@ describe("repo scope cleanup — claimed job racing prune (TASK-446)", () => {
 			db.close();
 		}
 	});
+});
+
+describe("repo scope cleanup — standard/task job racing prune (TASK-449)", () => {
+	it.each(["standard", "task"] as const)(
+		"a %s job's locked write section has no awaits and the prune leaves zero KG rows for the repo",
+		async (kind) => {
+			const db = await createTestStore();
+			try {
+				if (kind === "standard") {
+					const standard = makeStandard({
+						owner: OWNER,
+						repo: REPO,
+						title: "Alice deployment Acme Corp",
+						content: "Alice worked on the deployment for Acme Corp",
+						context: "general"
+					});
+					db.standards.insert(standard);
+					enqueueStandard(db, standard);
+				} else {
+					const parent = makeTask({
+						owner: OWNER,
+						repo: REPO,
+						title: "Parent deployment task",
+						description: "Bob reviewed the deployment plan for Globex"
+					});
+					db.tasks.insertTask(parent);
+					const task = makeTask({
+						owner: OWNER,
+						repo: REPO,
+						title: "Child deployment task",
+						description: "Alice worked on the deployment for Acme Corp",
+						parent_id: parent.id
+					});
+					db.tasks.insertTask(task);
+					enqueueTask(db, task);
+				}
+
+				let lockCallbackAsync: boolean | null = null;
+				const lockSpy = vi.spyOn(db, "withExclusiveWrite").mockImplementation(async (fn) => {
+					const result = fn();
+					lockCallbackAsync = result instanceof Promise;
+					return await result;
+				});
+
+				// Start a prune from the first KG write the locked section makes.
+				// On the old code path the standard/task relation extraction
+				// awaited INSIDE the lock, so the prune deleted rows mid-lock and
+				// the remaining KG writes landed AFTER the delete (orphans). With
+				// extraction hoisted before the lock, the locked section is
+				// synchronous and the prune only runs after every write, deleting
+				// them all.
+				let saveCalled = false;
+				const originalSave = db.knowledgeGraph.saveExtractionBatch.bind(db.knowledgeGraph);
+				const saveSpy = vi.spyOn(db.knowledgeGraph, "saveExtractionBatch").mockImplementation((params) => {
+					saveCalled = true;
+					originalSave(params);
+					if (!relationRace.pendingPrune) {
+						relationRace.pendingPrune = cleanupRepoScope(db, { repo: REPO, owner: OWNER });
+					}
+				});
+
+				relationRace.armed = true;
+				relationRace.pendingPrune = null;
+				const worker = makeWorker(db);
+				try {
+					await worker.runOnce();
+					await relationRace.pendingPrune;
+				} finally {
+					lockSpy.mockRestore();
+					saveSpy.mockRestore();
+					relationRace.armed = false;
+					relationRace.pendingPrune = null;
+				}
+
+				expect(saveCalled).toBe(true);
+				expect(lockCallbackAsync).toBe(false);
+				const after = countRepoScope(db, REPO);
+				expect(after.kg_entities).toBe(0);
+				expect(after.kg_observations).toBe(0);
+				expect(after.kg_relations).toBe(0);
+				expect(after.kg_degrees).toBe(0);
+			} finally {
+				relationRace.armed = false;
+				relationRace.pendingPrune = null;
+				db.close();
+			}
+		}
+	);
 });

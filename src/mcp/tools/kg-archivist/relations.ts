@@ -10,14 +10,28 @@ export { KG_RELATION_CONFIDENCE_SEMANTIC, KG_RELATION_CONFIDENCE_CODEBASE } from
 /**
  * Task semantic relations (parent_id → depends_on, decision_refs → inspired_by).
  */
-export { saveTaskRelations } from "./relations-task";
+export {
+	saveTaskRelations,
+	prepareTaskRelations,
+	applyTaskRelations,
+	type PreparedTaskRelations,
+	type TaskRelationsOptions,
+	type PlannedTaskRelation
+} from "./relations-task";
 
 /**
  * Standard semantic relations (parent_id → extends, similarity → related_to).
  */
-export { saveStandardRelations } from "./relations-standard";
+export {
+	saveStandardRelations,
+	prepareStandardRelations,
+	applyStandardRelations,
+	type PreparedStandardRelations,
+	type StandardRelationsInput,
+	type PlannedStandardRelation
+} from "./relations-standard";
 
 /**
  * Codebase relations (symbol entities + reference edges for one indexed file).
  */
-export { saveCodebaseRelations } from "./relations-codebase";
+export { saveCodebaseRelations, applyCodebaseRelations } from "./relations-codebase";

@@ -10,10 +10,12 @@ import type { SQLiteStore } from "../storage/sqlite";
 import type { RealVectorStore } from "../storage/vectors";
 import { currentEmbeddingModelVersion } from "../storage/embedding-model";
 import {
-	saveCodebaseRelations,
+	applyCodebaseRelations,
+	applyStandardRelations,
+	applyTaskRelations,
+	prepareStandardRelations,
+	prepareTaskRelations,
 	saveExtractions,
-	saveStandardRelations,
-	saveTaskRelations,
 	type KgObservationDomain
 } from "../tools/kg-archivist";
 import { codebaseEntityId, codebaseEntityParts } from "./enqueue";
@@ -163,11 +165,15 @@ function extractionDomain(kind: QueueJobKind): KgObservationDomain {
  * KG side is a no-op duplicate, and the vector is overwritten with the
  * same snapshot — no data duplication.
  *
- * Serialization with repo prune (TASK-446): the async NLP extraction runs
- * BEFORE the lock; the KG writes + vector write run inside
- * `store.withExclusiveWrite` and re-check the token-bound claim first. When
- * the claimed row is gone (pruned) or no longer ours (re-enqueued/re-claimed),
- * every write is skipped and the caller's `complete` is a token-bound no-op.
+ * Serialization with repo prune (TASK-446 / TASK-449): EVERY async NLP
+ * extraction step (main content, standard/task relations) runs BEFORE the
+ * lock. The KG writes + vector write run inside `store.withExclusiveWrite`
+ * in a synchronous callback (no awaits) and re-check the token-bound claim
+ * first — the in-process write lock is reentrant, so a lock held across an
+ * await would let a same-process prune interleave and later KG writes land
+ * after the delete. When the claimed row is gone (pruned) or no longer ours
+ * (re-enqueued/re-claimed), every write is skipped and the caller's `complete`
+ * is a token-bound no-op.
  */
 export async function applyJob(
 	store: SQLiteStore,
@@ -182,27 +188,42 @@ export async function applyJob(
 	const title = payload.title ?? "";
 	const lockedBy = job.locked_by ?? "";
 
+	// ── Pre-lock async extraction (all awaits live here) ──
 	const prepared = await prepareExtraction(kgContent, title, owner, repo, extractionDomain(job.entity_kind));
 
-	await store.withExclusiveWrite(async () => {
+	const standardRelations =
+		job.entity_kind === "standard"
+			? await prepareStandardRelations(
+					{
+						id: job.entity_id,
+						title,
+						content: kgContent,
+						context: payload.context ?? "general",
+						stack: payload.stack ?? [],
+						parent_id: payload.parentId ?? null,
+						owner,
+						repo: repo || null
+					},
+					store
+				)
+			: null;
+
+	const taskRelations =
+		job.entity_kind === "task"
+			? await prepareTaskRelations(kgContent, title, owner, repo, store, {
+					parentId: payload.parentId ?? null,
+					decisionRefs: payload.decisionRefs
+				})
+			: null;
+
+	// ── Synchronous exclusive-write section (no awaits) ──
+	await store.withExclusiveWrite(() => {
 		if (!isClaimStillOwned(store, job.id, lockedBy)) return;
 
 		if (prepared) store.knowledgeGraph.saveExtractionBatch(prepared);
 
 		if (job.entity_kind === "standard") {
-			await saveStandardRelations(
-				{
-					id: job.entity_id,
-					title,
-					content: kgContent,
-					context: payload.context ?? "general",
-					stack: payload.stack ?? [],
-					parent_id: payload.parentId ?? null,
-					owner,
-					repo: repo || null
-				},
-				store
-			);
+			if (standardRelations) applyStandardRelations(standardRelations, store);
 		} else if (job.entity_kind === "codebase_symbol") {
 			// Codebase KG population (TASK-293): compromise extraction over the
 			// file's symbol lines (payload content), then the codebase relation
@@ -213,12 +234,9 @@ export async function applyJob(
 			// (FIX-OWNER-CODEBASE): codebase_symbols has no owner column, but the
 			// KG rows written here DO carry one, so it must come from the payload
 			// rather than being hardcoded to "".
-			await saveCodebaseRelations({ filePath: title, owner, repo }, store);
+			applyCodebaseRelations({ filePath: title, owner, repo }, store);
 		} else if (job.entity_kind === "task") {
-			await saveTaskRelations(kgContent, title, owner, repo, store, {
-				parentId: payload.parentId ?? null,
-				decisionRefs: payload.decisionRefs
-			});
+			if (taskRelations) applyTaskRelations(taskRelations, store);
 		}
 
 		writeVector(store, job.entity_kind, job.entity_id, vector, payload);

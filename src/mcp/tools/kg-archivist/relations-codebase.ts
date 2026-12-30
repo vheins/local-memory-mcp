@@ -11,7 +11,9 @@ import type { CodebaseReference, CodebaseSymbol } from "../../types";
 // ---------------------------------------------------------------------------
 
 /**
- * Creates KG entities + relations for ONE indexed codebase file:
+ * Creates KG entities + relations for ONE indexed codebase file,
+ * SYNCHRONOUSLY — every read and write is a synchronous SQLite call, so this
+ * is safe to run inside the exclusive write lock without yielding (TASK-449).
  *
  * 1. **Symbol entities** — every symbol declared in the file becomes an
  *    entity (type = the symbol kind, e.g. "function" | "class" | "interface")
@@ -38,10 +40,7 @@ import type { CodebaseReference, CodebaseSymbol } from "../../types";
  * `KG_MAX_GRAPH_EDGES` — extraction tokens stay bounded for generated /
  * megafiles.
  */
-export async function saveCodebaseRelations(
-	file: { filePath: string; owner: string; repo: string },
-	db: SQLiteStore
-): Promise<void> {
+export function applyCodebaseRelations(file: { filePath: string; owner: string; repo: string }, db: SQLiteStore): void {
 	const filePath = file.filePath;
 	const repo = file.repo ?? "";
 	if (!filePath || !repo) return;
@@ -174,4 +173,15 @@ export async function saveCodebaseRelations(
 			}
 		}
 	}
+}
+
+/**
+ * Async wrapper around {@link applyCodebaseRelations} kept for existing
+ * callers/tests; the body has no awaits (TASK-449).
+ */
+export async function saveCodebaseRelations(
+	file: { filePath: string; owner: string; repo: string },
+	db: SQLiteStore
+): Promise<void> {
+	applyCodebaseRelations(file, db);
 }
