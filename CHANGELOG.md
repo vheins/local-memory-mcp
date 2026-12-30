@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.55.0] — 2026-12-30
+
+### Added
+
+- **Repo scope prune and persisted repo registry for the codebase index (`8b9136f3`):** `codebase-index` gains a prune action that removes all derived rows for one repository scope (references, symbols, files, queue jobs, exploration observations and evidence, knowledge-graph rows, and the registry row) in ordered batched phases, with a dry-run count preview, per-table counts, idempotent repeat runs, and a refusal while an index run is in flight (`917e0f08`). Memories, tasks, standards, handoffs, and claims are preserved. Indexed repositories are recorded in `derived.repo_registry` with missing-path and duplicate-canonical diagnostics, and an opt-in bounded `REPO_REGISTRY_SWEEP` maintenance pass prunes missing-path scopes.
+- **Canonical repository identity (`d713b784`):** the index resolves the canonical git root via `rev-parse` and rejects linked worktrees (`WORKTREE_PATH`), nested subdirectories (`REPO_PATH_NOT_ROOT`), and mismatched repo names (`REPO_NAME_MISMATCH`). Session defaults, startup auto-index, the file-watcher registry, the indexing lock and scope, and knowledge-graph enqueue all normalize to the canonical repo. Non-git directories remain supported as standalone roots.
+
+### Changed
+
+- **Codebase-index contract and descriptions define canonical repo identity (`b21abfed`):** server instructions, the codebase-index prompt definition, and the Zod schema descriptions document the canonical repo identity rules, the new error contracts with recovery, and that prune's `owner` is recorded and echoed only while the prune itself is repo-wide across all owners (`e2daeaca`). Docs and schema descriptions only; no runtime behavior change.
+- **Dependency updates:** `actions/setup-node` 7.2.0 (`4bc5cc94`), `softprops/action-gh-release` 3.1.0 (`4292d40b`), `minimatch` 11.0.31 (`2d95e389`), `marked` 18.2.0 (`f07c93e0`), `web-tree-sitter` 0.27.2 (`db87f199`), `ignore` 7.0.14 (`33366ca6`), `svelte-eslint-parser` 1.10.1 (`7855eabd`), `vite` 8.3.8 (`7c7ea3e1`), and `dompurify` 3.5.2 (`c82593a3`). Overrides raised for `semver` 7.8.6, `postcss-selector-parser` 7.2.1, `protobufjs` 7.6.6, `cross-spawn` 7.1.2, and `parse5` 8.1.1 (`c82593a3`).
+
+### Fixed
+
+- **Repo prune refused while an index run holds the scope (`917e0f08`):** cleanup checks the shared in-flight indexing lock before counting or deleting and returns a retryable `INDEX_IN_PROGRESS` error; the registry sweep records the error per repo and leaves its registry row for a later run.
+- **Repo prune holds its guard for the whole cleanup (`8d5bb67f`):** the canonical repo key stays registered for the full executed cleanup, so an index attempt started during a batch yield is refused instead of interleaving.
+- **Batched cleanup deletes are keyset-driven and index-served (`92450045`, `4eea68bd`, `fdbf2a98`, `8cdd9df9`):** exploration observations delete deepest-first in chunks so the supersession self-reference holds, knowledge-graph rows batch with trigger ordering preserved, later chunks never rescan earlier rows, and two new indexes on `exploration_observations(repo)` and `exploration_observations(superseded_by)` serve the cleanup lookups on fresh and reopened stores.
+- **Queue worker knowledge-graph writes serialized with repo prune (`0935e662`, `696c6f68`):** extraction runs before the exclusive write lock, the queue claim is re-checked inside the lock before any knowledge-graph or vector write, and a lock timeout is treated as transient contention so the claimed job is released without counting an attempt.
+- **Nested worktree fallback identity canonicalized (`4fa7d009`):** the worktree `.git` pointer is inspected before branching on nested versus root paths, and `.git/worktrees` matches by normalized path segments.
+
 ## [0.54.1] — 2026-12-26
 
 ### Fixed
