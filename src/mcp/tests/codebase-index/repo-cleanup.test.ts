@@ -28,8 +28,36 @@ import {
 	totalCleanupRows
 } from "../../services/repo-cleanup";
 import { handleCodebaseIndex } from "../../tools/codebase-index-sdk";
-import { makeMemory, makeStandard, makeTask } from "../embedding-queue.helpers";
-import type { VectorStore } from "../../types";
+import { enqueueCodebaseSymbols } from "../../embedding-queue/outbox";
+import { codebaseEntityId } from "../../embedding-queue/enqueue";
+import { makeMemory, makeStandard, makeTask, makeWorker, getJob } from "../embedding-queue.helpers";
+import type { VectorStore, CodebaseSymbolInsert, CodebaseReferenceInsert } from "../../types";
+
+// TASK-446 race seam: hold `saveExtractions` at the extraction await so the
+// test can complete a repo prune while a claimed codebase job's async
+// extraction is still in flight, then let it finish after the prune.
+const extractionGate = vi.hoisted(() => ({
+	pause: false,
+	reached: null as (() => void) | null,
+	release: null as (() => void) | null
+}));
+
+vi.mock("../../tools/kg-archivist", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../../tools/kg-archivist")>();
+	return {
+		...actual,
+		saveExtractions: async (...args: Parameters<typeof actual.saveExtractions>) => {
+			if (extractionGate.pause) {
+				extractionGate.pause = false;
+				extractionGate.reached?.();
+				await new Promise<void>((resolve) => {
+					extractionGate.release = resolve;
+				});
+			}
+			return actual.saveExtractions(...args);
+		}
+	};
+});
 
 const OWNER = "vheins";
 const REPO = "cleanup-target";
@@ -774,6 +802,82 @@ describe("repo scope cleanup (TASK-019C)", () => {
 			if (prev === undefined) delete process.env.REPO_REGISTRY_SWEEP;
 			else process.env.REPO_REGISTRY_SWEEP = prev;
 			vi.resetModules();
+		}
+	});
+});
+
+describe("repo scope cleanup — claimed job racing prune (TASK-446)", () => {
+	it("a claimed codebase_symbol job whose extraction finishes after prune writes no KG rows and is not resurrected", async () => {
+		const db = await createTestStore();
+		try {
+			const FILE = "src/race.ts";
+			const entityId = codebaseEntityId(REPO, FILE);
+			const now = new Date().toISOString();
+			db.codebaseFiles.upsertFile({ repo: REPO, file_path: FILE, language: "typescript" });
+			const symbols: CodebaseSymbolInsert[] = [
+				{
+					repo: REPO,
+					file_path: FILE,
+					name: "OrderService",
+					kind: "class",
+					signature: "class OrderService",
+					doc_comment: "Handles order processing for Acme Corp"
+				}
+			];
+			const refs: CodebaseReferenceInsert[] = [
+				{
+					repo: REPO,
+					symbol_name: "computeTotal",
+					caller_file: FILE,
+					caller_line: 5,
+					caller_name: "OrderService",
+					kind: "call"
+				}
+			];
+			db.codebaseSymbols.bulkUpsertSymbols(symbols);
+			db.codebaseReferences.bulkUpsertReferences(REPO, refs);
+			db.repoRegistry.upsert({ repo: REPO, repoPath: path.join("/tmp", REPO), owner: OWNER, lastIndexedAt: now });
+			expect(enqueueCodebaseSymbols(db, REPO, FILE, symbols, refs, OWNER)).toBe(true);
+
+			const lockSpy = vi.spyOn(db, "withExclusiveWrite").mockImplementation(async (fn) => fn());
+			const worker = makeWorker(db);
+			try {
+				extractionGate.pause = true;
+				const reached = new Promise<void>((resolve) => {
+					extractionGate.reached = resolve;
+				});
+				// runOnce claims the job, then blocks in its async extraction step.
+				const run = worker.runOnce();
+				await reached;
+				expect(getJob(db, "codebase_symbol", entityId)!.status).toBe("claimed");
+
+				// Prune completes while the claimed job's extraction is in flight.
+				const prune = await cleanupRepoScope(db, { repo: REPO, owner: OWNER });
+				expect(prune.counts.queue_jobs).toBe(1);
+				expect(prune.counts.codebase_files).toBe(1);
+				expect(countRepoScope(db, REPO)).toEqual(emptyCleanupCounts());
+
+				// Let the async extraction complete AFTER the prune.
+				extractionGate.release?.();
+				await run;
+
+				const after = countRepoScope(db, REPO);
+				expect(after.kg_entities).toBe(0);
+				expect(after.kg_observations).toBe(0);
+				expect(after.kg_relations).toBe(0);
+				expect(after.kg_degrees).toBe(0);
+				expect(after.queue_jobs).toBe(0);
+				expect(getJob(db, "codebase_symbol", entityId)).toBeUndefined();
+				// The KG write ran through the exclusive write lock.
+				expect(lockSpy).toHaveBeenCalledTimes(1);
+			} finally {
+				lockSpy.mockRestore();
+			}
+		} finally {
+			extractionGate.pause = false;
+			extractionGate.reached = null;
+			extractionGate.release = null;
+			db.close();
 		}
 	});
 });

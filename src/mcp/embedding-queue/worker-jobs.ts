@@ -13,7 +13,8 @@ import {
 	saveCodebaseRelations,
 	saveExtractions,
 	saveStandardRelations,
-	saveTaskRelations
+	saveTaskRelations,
+	type KgObservationDomain
 } from "../tools/kg-archivist";
 import { codebaseEntityId, codebaseEntityParts } from "./enqueue";
 import { embedPayloadContentHash } from "./content-hash";
@@ -100,12 +101,73 @@ export function loadExistingEntityIds(
 	return existing;
 }
 
+/** Prepared `saveExtractions` batch — see {@link prepareExtraction}. */
+type ExtractionBatch = Parameters<SQLiteStore["knowledgeGraph"]["saveExtractionBatch"]>[0];
+
+/**
+ * Run `saveExtractions`'s async NLP extraction step WITHOUT writing to the
+ * database, returning the batch it would persist. `saveExtractions` performs
+ * exactly one write (`knowledgeGraph.saveExtractionBatch`) after awaiting
+ * extraction, so a capture sink collects those params and the worker persists
+ * them itself under the exclusive write lock (TASK-446). Keeping the extraction
+ * await OUTSIDE the lock matters: a repo prune can finish while extraction is
+ * in flight, the lock is not held across NLP work, and the in-process lock is
+ * reentrant — holding it across an await would let a same-process prune
+ * interleave and still let the late write land.
+ */
+async function prepareExtraction(
+	content: string,
+	title: string,
+	owner: string,
+	repo: string,
+	domain: KgObservationDomain
+): Promise<ExtractionBatch | null> {
+	let batch: ExtractionBatch | null = null;
+	const sink = {
+		knowledgeGraph: {
+			saveExtractionBatch: (params: ExtractionBatch): void => {
+				batch = params;
+			}
+		}
+	} as unknown as SQLiteStore;
+	await saveExtractions(content, title, owner, repo, sink, domain);
+	return batch;
+}
+
+/**
+ * Token-bound claim check mirroring `Outbox.complete`'s guard: true only while
+ * `queue_jobs` still holds THIS claim (`id` + `locked_by` + claimed status). A
+ * repo prune deletes the row, a LWW re-enqueue resets `locked_by`, and a
+ * lease-expiry re-claim swaps the token — all return false so stale writes are
+ * skipped.
+ */
+function isClaimStillOwned(store: SQLiteStore, jobId: string, lockedBy: string): boolean {
+	const row = store.db
+		.prepare("SELECT 1 AS ok FROM queue_jobs WHERE id = ? AND status = 'claimed' AND locked_by = ?")
+		.get(jobId, lockedBy);
+	return row !== undefined;
+}
+
+/** Map a queue job kind to its `saveExtractions` observation domain. */
+function extractionDomain(kind: QueueJobKind): KgObservationDomain {
+	if (kind === "memory") return "memory";
+	if (kind === "standard") return "standard";
+	if (kind === "codebase_symbol") return "codebase";
+	return "task";
+}
+
 /**
  * KG extraction first (idempotent — unique observation index + OR IGNORE),
  * then the vector write. If the process crashes after the vector write but
  * before `complete`, the lease expires and the job is reprocessed; the
  * KG side is a no-op duplicate, and the vector is overwritten with the
  * same snapshot — no data duplication.
+ *
+ * Serialization with repo prune (TASK-446): the async NLP extraction runs
+ * BEFORE the lock; the KG writes + vector write run inside
+ * `store.withExclusiveWrite` and re-check the token-bound claim first. When
+ * the claimed row is gone (pruned) or no longer ours (re-enqueued/re-claimed),
+ * every write is skipped and the caller's `complete` is a token-bound no-op.
  */
 export async function applyJob(
 	store: SQLiteStore,
@@ -118,45 +180,49 @@ export async function applyJob(
 	const repo = payload.repo ?? "";
 	const kgContent = payload.content ?? payload.text;
 	const title = payload.title ?? "";
+	const lockedBy = job.locked_by ?? "";
 
-	if (job.entity_kind === "memory") {
-		await saveExtractions(kgContent, title, owner, repo, store, "memory");
-	} else if (job.entity_kind === "standard") {
-		await saveExtractions(kgContent, title, owner, repo, store, "standard");
-		await saveStandardRelations(
-			{
-				id: job.entity_id,
-				title,
-				content: kgContent,
-				context: payload.context ?? "general",
-				stack: payload.stack ?? [],
-				parent_id: payload.parentId ?? null,
-				owner,
-				repo: repo || null
-			},
-			store
-		);
-	} else if (job.entity_kind === "codebase_symbol") {
-		// Codebase KG population (TASK-293): compromise extraction over the
-		// file's symbol lines (payload content), then the codebase relation
-		// writer mirrors saveStandardRelations — it re-reads the file's
-		// symbols + reference edges from codebase_symbols/codebase_references
-		// (the latest committed state; the payload snapshot gates dedup).
-		// `owner` is threaded from the index caller through the queue payload
-		// (FIX-OWNER-CODEBASE): codebase_symbols has no owner column, but the
-		// KG rows written here DO carry one, so it must come from the payload
-		// rather than being hardcoded to "".
-		await saveExtractions(kgContent, title, owner, repo, store, "codebase");
-		await saveCodebaseRelations({ filePath: title, owner, repo }, store);
-	} else {
-		await saveExtractions(kgContent, title, owner, repo, store, "task");
-		await saveTaskRelations(kgContent, title, owner, repo, store, {
-			parentId: payload.parentId ?? null,
-			decisionRefs: payload.decisionRefs
-		});
-	}
+	const prepared = await prepareExtraction(kgContent, title, owner, repo, extractionDomain(job.entity_kind));
 
-	writeVector(store, job.entity_kind, job.entity_id, vector, payload);
+	await store.withExclusiveWrite(async () => {
+		if (!isClaimStillOwned(store, job.id, lockedBy)) return;
+
+		if (prepared) store.knowledgeGraph.saveExtractionBatch(prepared);
+
+		if (job.entity_kind === "standard") {
+			await saveStandardRelations(
+				{
+					id: job.entity_id,
+					title,
+					content: kgContent,
+					context: payload.context ?? "general",
+					stack: payload.stack ?? [],
+					parent_id: payload.parentId ?? null,
+					owner,
+					repo: repo || null
+				},
+				store
+			);
+		} else if (job.entity_kind === "codebase_symbol") {
+			// Codebase KG population (TASK-293): compromise extraction over the
+			// file's symbol lines (payload content), then the codebase relation
+			// writer mirrors saveStandardRelations — it re-reads the file's
+			// symbols + reference edges from codebase_symbols/codebase_references
+			// (the latest committed state; the payload snapshot gates dedup).
+			// `owner` is threaded from the index caller through the queue payload
+			// (FIX-OWNER-CODEBASE): codebase_symbols has no owner column, but the
+			// KG rows written here DO carry one, so it must come from the payload
+			// rather than being hardcoded to "".
+			await saveCodebaseRelations({ filePath: title, owner, repo }, store);
+		} else if (job.entity_kind === "task") {
+			await saveTaskRelations(kgContent, title, owner, repo, store, {
+				parentId: payload.parentId ?? null,
+				decisionRefs: payload.decisionRefs
+			});
+		}
+
+		writeVector(store, job.entity_kind, job.entity_id, vector, payload);
+	});
 }
 
 export function writeVector(
